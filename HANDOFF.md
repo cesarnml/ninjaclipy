@@ -36,6 +36,7 @@ Pick up from here in a fresh session. Read this, then `README.md` and `Sources/m
 Sonnet and Codex reviewed 0.1.0. Fixed: clipboard restore could destroy a freshly copied password; fixed sleeps too short for Electron/large images; no byte caps; App Nap and slow polling; lost type order; clipboard at launch not recorded; unmarked secrets lingered (now expire). 0.1.1 was a small obvious fix and got no review.
 
 ## Next steps
+0. **Research first (the user asked):** how well-trusted apps that need this same permission (Raycast, Rectangle, Maccy, Karabiner, Moom, Ice, Thaw) ask for it without scaring people. Look at their first-run flow, wording, any explainer shown before the macOS dialog, and their docs/FAQ, **verified on macOS 27.3 and not from memory**. Install flows are the "default happy path": the user approved those apps without a second thought. Goal: NinjaClipy's first run should feel as calm as theirs (a plain explainer before the system dialog, a one-line "why", a direct button to the right pane).
 1. Fix the permission deep link; decide on the no-permission staging mode (idea 1).
 2. Grant permission, then test the real paste in the Claude desktop prompt box: 3 images, 3 texts, mixed, a slow large image, and confirm the clipboard is restored.
 3. Decide on the screenshot-file mode with the user.
