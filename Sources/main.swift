@@ -49,6 +49,10 @@ enum Prefs {
         get { d.bool(forKey: "askedScreenRecording") }
         set { d.set(newValue, forKey: "askedScreenRecording") }
     }
+    static var onboarded: Bool {
+        get { d.bool(forKey: "onboarded") }
+        set { d.set(newValue, forKey: "onboarded") }
+    }
     static var screenshotKeys: Bool {
         get { d.object(forKey: "screenshotKeys") as? Bool ?? true }
         set { d.set(newValue, forKey: "screenshotKeys") }
@@ -325,6 +329,219 @@ func postCmdV() {
     }
 }
 
+// MARK: - Welcome
+
+/// Shown on first launch (and from the menu): turns on one-step paste and the screenshot keys in
+/// one visit. macOS makes you flip each switch yourself in System Settings, so the window watches
+/// and shows a ✓ as soon as you do.
+final class Welcome: NSObject, NSWindowDelegate {
+    private var window: NSWindow?
+    private var timer: Timer?
+    private var relaunching = false
+    private let pasteButton = NSButton(title: "", target: nil, action: nil)
+    private let pasteHint = NSTextField(wrappingLabelWithString: "")
+    private let shotButton = NSButton(title: "", target: nil, action: nil)
+    private let restartButton = NSButton(title: "Restart NinjaClipy", target: nil, action: nil)
+    private let shotHint = NSTextField(wrappingLabelWithString: "")
+    private let textWidth: CGFloat = 300
+
+    func show() {
+        if window == nil { build() }
+        refresh()
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        if timer == nil {
+            let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
+        }
+    }
+
+    private func text(_ s: String, size: CGFloat = 13, weight: NSFont.Weight = .regular, color: NSColor = .labelColor,
+                      width: CGFloat? = nil) -> NSTextField {
+        let f = NSTextField(wrappingLabelWithString: s)
+        f.font = .systemFont(ofSize: size, weight: weight)
+        f.textColor = color
+        style(f, width: width ?? textWidth)
+        return f
+    }
+
+    private func style(_ f: NSTextField, width: CGFloat) {
+        f.preferredMaxLayoutWidth = width
+        f.translatesAutoresizingMaskIntoConstraints = false
+        f.widthAnchor.constraint(equalToConstant: width).isActive = true
+    }
+
+    private func row(symbol: String, title: String, detail: String, buttons: [NSButton], hint: NSTextField) -> NSView {
+        let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
+        icon.symbolConfiguration = .init(pointSize: 22, weight: .regular)
+        icon.contentTintColor = .controlAccentColor
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 32).isActive = true
+        hint.font = .systemFont(ofSize: 12)
+        hint.textColor = .systemOrange
+        style(hint, width: textWidth)
+        let words = NSStackView(views: [text(title, weight: .semibold), text(detail, size: 12, color: .secondaryLabelColor), hint])
+        words.orientation = .vertical
+        words.alignment = .leading
+        words.spacing = 3
+        for b in buttons {
+            b.bezelStyle = .rounded
+            b.target = self
+            b.translatesAutoresizingMaskIntoConstraints = false
+            b.widthAnchor.constraint(equalToConstant: 150).isActive = true  // the column lines up row to row
+        }
+        let side = NSStackView(views: buttons)
+        side.orientation = .vertical
+        side.alignment = .trailing
+        side.spacing = 6
+        let r = NSStackView(views: [icon, words, side])
+        r.orientation = .horizontal
+        r.alignment = .top
+        r.spacing = 12
+        return r
+    }
+
+    private func build() {
+        pasteButton.action = #selector(pasteTapped)
+        shotButton.action = #selector(shotTapped)
+        restartButton.action = #selector(restartTapped)
+        let done = NSButton(title: "Done", target: self, action: #selector(doneTapped))
+        done.bezelStyle = .rounded
+        done.keyEquivalent = "\r"
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let doneBar = NSStackView(views: [spacer, done])
+        doneBar.translatesAutoresizingMaskIntoConstraints = false
+        let full = textWidth + 32 + 12 + 150 + 12
+
+        let stack = NSStackView(views: [
+            text("Paste your screenshots in one step", size: 20, weight: .bold, width: full),
+            text("Copy screenshots as you go, then press ⌥⌘V to paste them all, oldest first. Two switches make it smoother:",
+                 color: .secondaryLabelColor, width: full),
+            row(symbol: "keyboard", title: "One-step paste",
+                detail: "⌥⌘V pastes straight into the app you're in, no ⌘V needed. macOS describes this broadly, as control of your Mac; NinjaClipy only ever presses ⌘V, right after you press ⌥⌘V.",
+                buttons: [pasteButton], hint: pasteHint),
+            row(symbol: "camera.viewfinder", title: "Screenshot keys",
+                detail: "⌥⌘4 captures a selection and ⌥⌘3 the whole screen, straight into your batch. macOS calls this Screen & System Audio Recording. Skip it if you copy screenshots with macOS's own keys.",
+                buttons: [shotButton, restartButton], hint: shotHint),
+            text("No network code: nothing leaves this Mac. Shots are kept in NinjaClipy's own folder and deleted after 24 hours. You can change all of this later from the menu-bar icon.",
+                 size: 11, color: .tertiaryLabelColor, width: full),
+            doneBar,
+        ])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 18
+        stack.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 20, right: 24)
+        stack.setCustomSpacing(8, after: stack.views[0])
+        doneBar.widthAnchor.constraint(equalToConstant: full).isActive = true
+
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled, .closable],
+                         backing: .buffered, defer: false)
+        w.title = "Welcome to NinjaClipy"
+        w.isReleasedWhenClosed = false
+        w.delegate = self
+        w.contentView = stack
+        w.setContentSize(stack.fittingSize)
+        w.center()
+        window = w
+    }
+
+    func refresh() {
+        guard let w = window else { return }
+        let ax = AXIsProcessTrusted()
+        if ax && Prefs.autoPaste {
+            set(pasteButton, "On ✓", enabled: false); pasteHint.stringValue = ""
+        } else if Prefs.autoPaste {
+            set(pasteButton, "Open Settings", enabled: true)
+            pasteHint.stringValue = "In Privacy & Security, find NinjaClipy and allow it. This window updates when it's on."
+        } else {
+            set(pasteButton, "Turn On", enabled: true); pasteHint.stringValue = ""
+        }
+        if CGPreflightScreenCaptureAccess() {
+            set(shotButton, "On ✓", enabled: false); shotHint.stringValue = ""; restartButton.isHidden = true
+        } else if Prefs.askedScreenRecording {
+            set(shotButton, "Open Settings", enabled: true)
+            restartButton.isHidden = false
+            shotHint.stringValue = "In Privacy & Security → Screen & System Audio Recording, switch on NinjaClipy, then restart it. macOS applies this one after a restart."
+        } else {
+            set(shotButton, "Turn On", enabled: true); shotHint.stringValue = ""; restartButton.isHidden = true
+        }
+        pasteHint.isHidden = pasteHint.stringValue.isEmpty
+        shotHint.isHidden = shotHint.stringValue.isEmpty
+        if let v = w.contentView {
+            let size = v.fittingSize
+            if size != w.contentRect(forFrameRect: w.frame).size {
+                // Grow or shrink from the top edge so the window doesn't jump.
+                var f = w.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+                f.origin = NSPoint(x: w.frame.minX, y: w.frame.maxY - f.height)
+                w.setFrame(f, display: true, animate: false)
+            }
+        }
+    }
+
+    private func set(_ b: NSButton, _ title: String, enabled: Bool) {
+        if b.title != title { b.title = title }
+        b.isEnabled = enabled
+    }
+
+    private func openPrivacySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security") { NSWorkspace.shared.open(url) }
+    }
+
+    @objc private func pasteTapped() {
+        if Prefs.autoPaste && !AXIsProcessTrusted() {
+            openPrivacySettings()
+        } else {
+            Prefs.autoPaste = true
+            if !AXIsProcessTrusted() {
+                let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+                _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+            }
+        }
+        refresh()
+    }
+
+    @objc private func shotTapped() {
+        if !Prefs.screenshotKeys { Prefs.screenshotKeys = true; delegateRef?.refreshHotKeys() }
+        if Prefs.askedScreenRecording {
+            openPrivacySettings()
+        } else {
+            Prefs.askedScreenRecording = true
+            CGRequestScreenCaptureAccess()
+        }
+        refresh()
+    }
+
+    @objc private func restartTapped() {
+        relaunching = true  // keep the welcome unfinished, so it opens again showing the ✓
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        try? p.run()
+        NSApp.terminate(nil)
+    }
+
+    @objc private func doneTapped() { window?.close() }
+
+    /// Dev check: draws the window to a PNG without showing it (`--render-welcome <path>`).
+    func render(to path: String) {
+        build()
+        window?.appearance = NSAppearance(named: .aqua)  // dark text: the PNG has no window background
+        refresh()
+        window?.contentView?.layoutSubtreeIfNeeded()
+        guard let v = window?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+        v.cacheDisplay(in: v.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        timer?.invalidate()
+        timer = nil
+        if !relaunching { Prefs.onboarded = true }
+    }
+}
+
 // MARK: - App
 
 var delegateRef: AppDelegate?
@@ -332,6 +549,7 @@ var delegateRef: AppDelegate?
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var shelf: Shelf!
     let toast = Toast()
+    let welcome = Welcome()
     var statusItem: NSStatusItem!
     var timers: [Timer] = []
     var activity: NSObjectProtocol?
@@ -375,6 +593,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         if let front = NSWorkspace.shared.frontmostApplication { track(front) }
         refreshHotKeys()
+        if !Prefs.onboarded { welcome.show() }
     }
 
     // MARK: Clipboard
@@ -500,7 +719,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func takeScreenshot(selection: Bool) {
         guard !capturing else { return }
-        guard CGPreflightScreenCaptureAccess() else { askForScreenRecording(); return }
+        guard CGPreflightScreenCaptureAccess() else { welcome.show(); return }
         capturing = true
         toast.hideNow()  // the last toast must not show up in this shot
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
@@ -510,65 +729,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             p.terminationHandler = { _ in DispatchQueue.main.async { delegateRef?.capturing = false; delegateRef?.poll() } }
             do { try p.run() } catch { self.capturing = false; NSSound.beep() }
         }
-    }
-
-    /// Asked the first time a screenshot key is used, never at launch. macOS shows its own prompt
-    /// only once, so later asks point to System Settings instead.
-    func askForScreenRecording() {
-        NSApp.activate(ignoringOtherApps: true)
-        let a = NSAlert()
-        if Prefs.askedScreenRecording {
-            a.messageText = "Screen capture is still off for NinjaClipy"
-            a.informativeText = """
-                In System Settings, open Privacy & Security, find Screen & System Audio Recording, and turn on NinjaClipy. \
-                If it's already on, quit NinjaClipy and open it again: macOS applies the change after a restart.
-
-                Or copy screenshots with ⌃⌘⇧3 or ⌃⌘⇧4, which needs no permission.
-                """
-            a.addButton(withTitle: "Open Privacy & Security")
-            a.addButton(withTitle: "Quit NinjaClipy")
-            a.addButton(withTitle: "Not Now")
-            switch a.runModal() {
-            case .alertFirstButtonReturn:
-                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security") { NSWorkspace.shared.open(url) }
-            case .alertSecondButtonReturn: NSApp.terminate(nil)
-            default: break
-            }
-            return
-        }
-        a.messageText = "Let NinjaClipy take screenshots?"
-        a.informativeText = """
-            ⌥⌘3 (whole screen) and ⌥⌘4 (a selection) put a screenshot straight into your batch. \
-            macOS asks you to allow screen capture for that.
-
-            NinjaClipy captures only when you press those keys. Shots stay on this Mac and are deleted after 24 hours.
-
-            Prefer your own keys? Copy screenshots with ⌃⌘⇧3 or ⌃⌘⇧4 and NinjaClipy picks them up, no permission needed.
-            """
-        a.addButton(withTitle: "Continue")
-        a.addButton(withTitle: "Not Now")
-        if a.runModal() == .alertFirstButtonReturn {
-            Prefs.askedScreenRecording = true
-            CGRequestScreenCaptureAccess()
-        }
-    }
-
-    func askForAccessibility() -> Bool {
-        NSApp.activate(ignoringOtherApps: true)
-        let a = NSAlert()
-        a.messageText = "Let NinjaClipy press ⌘V for you?"
-        a.informativeText = """
-            With this on, ⌥⌘V pastes the batch straight into the app you're in. \
-            macOS lists this as Accessibility and describes it broadly, as it does for every app that can press keys.
-
-            NinjaClipy only ever presses ⌘V, right after you press ⌥⌘V. It doesn't read your screen or your typing.
-            """
-        a.addButton(withTitle: "Continue")
-        a.addButton(withTitle: "Not Now")
-        guard a.runModal() == .alertFirstButtonReturn else { return false }
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-        return true
     }
 
     // MARK: Menu
@@ -587,7 +747,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(w)
         }
         if Prefs.autoPaste && !AXIsProcessTrusted() {
-            add(menu, "⚠︎ ⌘V for You Needs Accessibility…", #selector(askAccessibilityAgain))
+            add(menu, "⚠︎ ⌘V for You Needs Permission…", #selector(showWelcome))
         }
         menu.addItem(.separator())
 
@@ -600,6 +760,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         add(menu, "Launch at Login", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
         add(menu, "Clear Shelf", #selector(clearShelf)).isEnabled = !shelf.shots.isEmpty
+        add(menu, "Set Up…", #selector(showWelcome))
 
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit NinjaClipy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -625,10 +786,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func toggleAutoPaste() {
         if Prefs.autoPaste { Prefs.autoPaste = false; return }
-        if AXIsProcessTrusted() || askForAccessibility() { Prefs.autoPaste = true }
+        Prefs.autoPaste = true
+        if !AXIsProcessTrusted() { welcome.show() }
     }
 
-    @objc func askAccessibilityAgain() { _ = askForAccessibility() }
+    @objc func showWelcome() { welcome.show() }
 
     @objc func toggleIgnore(_ item: NSMenuItem) {
         guard let bid = item.representedObject as? String else { return }
@@ -724,6 +886,11 @@ func selfTest() -> Int32 {
 }
 
 if CommandLine.arguments.contains("--selftest") { exit(selfTest()) }
+if let i = CommandLine.arguments.firstIndex(of: "--render-welcome"), i + 1 < CommandLine.arguments.count {
+    _ = NSApplication.shared
+    Welcome().render(to: CommandLine.arguments[i + 1])
+    exit(0)
+}
 
 let app = NSApplication.shared
 let delegate = AppDelegate()

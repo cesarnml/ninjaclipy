@@ -7,12 +7,13 @@ Take a few screenshots, then paste them all into your AI chat at once, oldest fi
 - **Nothing to manage.** Shots live in NinjaClipy's own folder (`~/Library/Application Support/NinjaClipy/Shelf`) and are deleted after 24 hours. Your Screenshots folder is never touched.
 - **Local only:** no network code. Copies marked concealed by password managers are skipped, and text is ignored.
 
-## Permissions (asked only when you first use the feature)
+## Permissions
+A welcome window on first launch offers both, each with one button, and shows a ✓ once macOS has it. Reopen it from the menu: Set Up….
 - **Screen & System Audio Recording**, for `⌥⌘3`/`⌥⌘4`. Not needed if you use macOS's own copy keys.
 - **Accessibility**, only if you turn on "Press ⌘V for Me", so `⌥⌘V` pastes in one step.
 
 ## Menu
-Batch and shelf counts, Paste Batch, Screenshot Keys on/off, Press ⌘V for Me, Step Aside in <app> (frees the shortcuts while that app is in front; Xcode is on by default), Launch at Login, Clear Shelf.
+Batch and shelf counts, Paste Batch, Screenshot Keys on/off, Press ⌘V for Me, Step Aside in <app> (frees the shortcuts while that app is in front; Xcode is on by default), Launch at Login, Clear Shelf, Set Up….
 
 ## Build
 

@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-21, 0.2.0)
+# NinjaClipy handoff (2026-12-21, 0.3.0)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/main.swift` (one file).
 
@@ -11,6 +11,7 @@ The user takes single-use screenshots with the *copy* variant and wants them in 
 - Toast (bottom right, non-activating panel): thumbnail, "N shots in batch", ✕ to drop the shot.
 - Own keys `⌥⌘3` (screen) and `⌥⌘4` (selection) run `/usr/sbin/screencapture -c [-i]`.
 - Opt-in "Press ⌘V for Me" posts `⌘V` after staging (needs Accessibility).
+- Welcome window (0.3.0): opens on first launch and from the menu (Set Up…). One button each for one-step paste (Accessibility) and the screenshot keys (Screen & System Audio Recording); it re-checks every second while open and shows ✓. Screen capture needs a restart to apply, so it offers Restart NinjaClipy. The user asked for this up-front offer instead of asking on first use. `--render-welcome <path>` draws it to a PNG for checking the layout.
 - Kept from 0.1: step-aside per app (Xcode default), launch at login, App Nap off, 0.15 s pasteboard poll.
 
 ## Decisions made with the user
