@@ -1,12 +1,18 @@
 # NinjaClipy
 
-Paste your last N clipboard items at once. Press `⌥⌘3` and the last three things you copied (text, screenshots, files) land in the focused app, oldest first.
+Take a few screenshots, then paste them all into your AI chat at once, oldest first.
 
-- **Shortcuts:** `⌥⌘1` … `⌥⌘9`. Change the modifier from the menu-bar icon (`⌃⌘` and `⌃⌥⌘` are offered).
-- **Step aside per app:** menu → "Step aside in <app>" releases the shortcuts while that app is in front. Xcode is on by default, since it uses `⌥⌘1…7` for its inspectors.
-- **Local only:** no network code. History lives in memory (last 9 items) and is never written to disk, and clips expire after 30 minutes. Items marked concealed/transient by password managers are skipped.
-- **Screenshots:** `⌘⇧3` saves a file and doesn't touch the clipboard. Use `⌃⌘⇧3` to copy the shot to the clipboard so NinjaClipy can see it.
-- Your clipboard is left holding the newest item afterwards.
+- **Copy screenshots as you go.** Use `⌥⌘4` (selection) or `⌥⌘3` (whole screen), or macOS's own copy keys (`⌃⌘⇧4`, `⌃⌘⇧3`). Any copied image counts. A small toast shows each shot with the running count; click ✕ to drop a bad one.
+- **Paste the batch with `⌥⌘V`.** NinjaClipy puts every shot since your last paste on the clipboard as files, oldest first. Press `⌘V` in Claude, Codex or ChatGPT and they all land. Press `⌥⌘V` again with no new shots to paste the same batch somewhere else.
+- **Nothing to manage.** Shots live in NinjaClipy's own folder (`~/Library/Application Support/NinjaClipy/Shelf`) and are deleted after 24 hours. Your Screenshots folder is never touched.
+- **Local only:** no network code. Copies marked concealed by password managers are skipped, and text is ignored.
+
+## Permissions (asked only when you first use the feature)
+- **Screen & System Audio Recording**, for `⌥⌘3`/`⌥⌘4`. Not needed if you use macOS's own copy keys.
+- **Accessibility**, only if you turn on "Press ⌘V for Me", so `⌥⌘V` pastes in one step.
+
+## Menu
+Batch and shelf counts, Paste Batch, Screenshot Keys on/off, Press ⌘V for Me, Step Aside in <app> (frees the shortcuts while that app is in front; Xcode is on by default), Launch at Login, Clear Shelf.
 
 ## Build
 
@@ -15,6 +21,6 @@ Paste your last N clipboard items at once. Press `⌥⌘3` and the last three th
 open ~/Applications/NinjaClipy.app
 ```
 
-Grant **Accessibility** when asked (System Settings → Privacy & Security → Accessibility). That permission lets the app press `⌘V` for you. Builds are signed with your Developer ID so the grant survives rebuilds.
+Builds are signed with your Developer ID so permission grants survive rebuilds.
 
 Logic self-test: `build/NinjaClipy.app/Contents/MacOS/NinjaClipy --selftest`

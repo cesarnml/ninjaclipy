@@ -1,42 +1,41 @@
-# NinjaClipy handoff (2026-12-21)
+# NinjaClipy handoff (2026-12-21, 0.2.0)
 
-Pick up from here in a fresh session. Read this, then `README.md` and `Sources/main.swift` (one file, about 350 lines).
+Pick up from here in a fresh session. Read this, then `README.md` and `Sources/main.swift` (one file).
 
-## State
-- **0.1.1**, committed on `main` in `~/code/ninjaclipy`. No remote, nothing pushed, no release.
-- Installed at `~/Applications/NinjaClipy.app` and running. Build with `./build.sh install` (signs with the user's Developer ID, so permission grants survive rebuilds). Self-test: `build/NinjaClipy.app/Contents/MacOS/NinjaClipy --selftest` (14 checks, all pass).
-- Menu-bar app. `⌥⌘1…9` pastes the last N clipboard items, oldest first, by rewriting the pasteboard and posting synthetic `⌘V`. Modifier is configurable, per-app "step aside" list (Xcode on by default), launch at login.
-- History: in memory only, 9 items, 25 MB per clip, 200 MB total, 30-minute expiry, concealed/transient items skipped, polls every 0.15s. The clipboard is restored to its prior contents afterwards.
-- Clipboard watching is **confirmed working** (menu count went 3 → 4 in the user's screenshots).
-- **The real paste has never been run.** It needs the permission below.
+## What it is now
+A screenshot shelf, not a general clipboard manager (the 0.1.x "paste the last N clipboard items" idea was dropped).
+The user takes single-use screenshots with the *copy* variant and wants them in an agent's prompt box quickly, several at once, oldest first, without files piling up anywhere they have to manage.
 
-## The permission problem (the open issue)
-- Posting `⌘V` needs the Accessibility permission. On macOS 27.3 that now lives under **Privacy & Security → System & App Protection Override** (not the Accessibility pane). Adding an app there shows "Choose Apps for NinjaClipy.app to Control" with two buttons: **Override System Protections** (everything) or **Choose Apps** (scope it to named apps).
-- The list shows every such app (Raycast, Rectangle, Karabiner, Claude…) as "Control your entire Mac and all apps". That is macOS's generic wording for this permission. NinjaClipy does **not** read the screen or log keystrokes. The user read it as "narc", and that reaction is the product problem. Nothing has been granted yet; NinjaClipy is only in "Recently Requested".
-- **Bug:** the menu item "Grant Accessibility access…" opens the plain Accessibility pane (`x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`), which is the wrong place on macOS 27. Find the right deep link (or just open Privacy & Security) and fix. Don't trust macOS settings paths from memory; check against this macOS version.
-
-## Ideas to evaluate (none built)
-1. **No-permission mode.** `⌥⌘N` stages the last N items on the clipboard as multiple pasteboard items, and the user presses `⌘V` once. No synthetic keystrokes, so no scary permission. Works only in apps that accept several items in one paste (many chat apps take multiple files/images; text can be joined with newlines). Untested: check that the Claude desktop prompt box takes multiple images from a single paste.
-2. **"Choose Apps" scoping.** Document that users can grant control of only their chat apps instead of the whole Mac.
-3. **Screenshot-file mode.** Plain `⌘⇧3` saves a file and does not touch the clipboard, so today the user must use `⌃⌘⇧3`. Watch the screenshot folder (read from macOS's screenshot location setting) and count new files as clips. The user has not said yes to this.
-4. Optional newline separator between pasted text items (not added, since Return would send a chat prompt).
+- Every copied image (no text, file URLs or concealed types alongside it) is saved as a PNG on the shelf: `~/Library/Application Support/NinjaClipy/Shelf` plus `shelf.json`. Deleted after 24 hours; caps of 200 shots, 300 MB, 25 MB per shot.
+- Shots since the last paste form the batch. `⌥⌘V` writes the batch to the clipboard as file URLs, oldest first; the user presses `⌘V`. With no new shots, `⌥⌘V` re-stages the last batch.
+- Toast (bottom right, non-activating panel): thumbnail, "N shots in batch", ✕ to drop the shot.
+- Own keys `⌥⌘3` (screen) and `⌥⌘4` (selection) run `/usr/sbin/screencapture -c [-i]`.
+- Opt-in "Press ⌘V for Me" posts `⌘V` after staging (needs Accessibility).
+- Kept from 0.1: step-aside per app (Xcode default), launch at login, App Nap off, 0.15 s pasteboard poll.
 
 ## Decisions made with the user
-- Trigger: `⌥⌘1…9`, one chord per count (checked: no macOS, Karabiner or Rectangle binding conflicts; Xcode uses `⌥⌘1…7`, hence step-aside). Binds to physical keys, so Thai layout works.
-- Order: oldest first.
-- Tiny new Swift app, not a fork of Clipy. No network code at all.
-- Plan: dogfood about a week, then decide on open-sourcing. Aim is a free, single-purpose tool in the user's "FreeFromFriction" style (their planned LLC). Permission friction cuts against that ethos, hence the ideas above.
+- Don't watch or manage the Screenshots folder (it can be the Desktop, a folder, or moved later; too hairy).
+- Shots are single-use but kept on a shelf for a while, for pasting the same batch into a second agent.
+- Permissions are fine if asked calmly: only on first use of the feature, with a one-line why. Their "narc" reaction in 0.1 came from a cold ask that pointed at the wrong settings pane.
+- Targets: Claude desktop and Codex (both take a multi-file paste, tested by the user with a Finder copy). Antigravity attaches inconsistently; not a priority.
+- Version 2 candidates: a Raycast-like grid of the shelf (dim used shots), a one-by-one paste fallback for apps that can't take several files, opt-in auto-trash, a first-run tip about swapping macOS screenshot shortcuts.
 
-## Research summary
-- Nothing found that pastes "last N in one chord, chronological, no queue setup". Closest: Raycast "Paste Sequentially" (one item per press, newest first, resets after a timeout), Pastebot Stacks (paid, per-item), CmdVees / Clipboard Booster / Batch Clipboard / Paste Queue (queue-based), Alfred merge, Maccy issue #239 (open request), StashDeck "Multi Paste" (unverified). Clipy: not checked in depth. Search was not exhaustive.
-- Open question: whether Raycast's screenshot grid allows multi-select copy (untested by the user).
-- Clipy (the installed clipboard manager) has "Send crash reports and usage logs" ticked by default; the user disliked the opt-out.
+## Verified
+- Self-test: 30 checks pass (shot detection, TIFF→PNG, batch order, re-paste, drop, relaunch, expiry, caps).
+- Installed and running: a copied test image showed the toast with thumbnail and ✕; `⌥⌘V` (sent through System Events) put three file URLs on the clipboard, oldest first, and marked them pasted.
+- `screencapture -c` run by an app without Screen Recording permission exits 1 and copies nothing (probed 2026-12-21 on macOS 27.3), so the first-use ask is required.
 
-## Review history
-Sonnet and Codex reviewed 0.1.0. Fixed: clipboard restore could destroy a freshly copied password; fixed sleeps too short for Electron/large images; no byte caps; App Nap and slow polling; lost type order; clipboard at launch not recorded; unmarked secrets lingered (now expire). 0.1.1 was a small obvious fix and got no review.
+## Review (Sonnet + Codex, 2026-12-21)
+Fixed: the toast was captured in the next `⌥⌘3` shot; a re-copied image after a paste or after a text copy was silently dropped; the Screen Recording explainer repeated uselessly after macOS's one-time prompt (now points to Privacy & Security, link verified on 27.3, and offers to quit for the change to apply); a toast fade could hide the next toast; "Press ⌘V for Me" couldn't be switched off while Accessibility was missing. Poll slowed from 0.15 s to 0.3 s for battery.
 
-## Next steps
-0. **Research first (the user asked):** how well-trusted apps that need this same permission (Raycast, Rectangle, Maccy, Karabiner, Moom, Ice, Thaw) ask for it without scaring people. Look at their first-run flow, wording, any explainer shown before the macOS dialog, and their docs/FAQ, **verified on macOS 27.3 and not from memory**. Install flows are the "default happy path": the user approved those apps without a second thought. Goal: NinjaClipy's first run should feel as calm as theirs (a plain explainer before the system dialog, a one-line "why", a direct button to the right pane).
-1. Fix the permission deep link; decide on the no-permission staging mode (idea 1).
-2. Grant permission, then test the real paste in the Claude desktop prompt box: 3 images, 3 texts, mixed, a slow large image, and confirm the clipboard is restored.
-3. Decide on the screenshot-file mode with the user.
+## Not yet verified
+- A real `⌘V` of the staged batch into Claude and Codex (expected to match the Finder test).
+- `⌥⌘3`/`⌥⌘4` end to end after granting Screen Recording (macOS may ask to relaunch the app after the grant).
+- "Press ⌘V for Me" with Accessibility granted.
+
+## Known trade-offs
+- `⌥⌘V` is taken globally, so Finder's "Move item here" (`⌥⌘V`) is unavailable while NinjaClipy runs. Step Aside in Finder restores it.
+- Expiry runs only while NinjaClipy is running (at launch and every 5 minutes), so a shot can outlive 24 hours if the app is quit for days.
+- Image conversion runs on the main thread; a huge TIFF copy could stall the UI briefly. Screenshot copies are PNG, so this was left alone.
+- Any copied image counts (a browser "Copy Image" too); a copy carrying text alongside is ignored.
+- No remote, no release process yet: plan is to dogfood about a week, then decide on open-sourcing.
