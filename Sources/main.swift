@@ -571,8 +571,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             options: .userInitiatedAllowingIdleSystemSleep, reason: "Watching the clipboard for screenshots")
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "photo.stack", accessibilityDescription: "NinjaClipy")
-            ?? NSImage(systemSymbolName: "photo", accessibilityDescription: "NinjaClipy")
+        // The ninja head; a template image, so macOS tints it for light and dark menu bars.
+        let icon = Bundle.main.image(forResource: "MenuBarIconTemplate")
+            ?? NSImage(systemSymbolName: "photo.stack", accessibilityDescription: "NinjaClipy")
+        icon?.isTemplate = true
+        icon?.size = NSSize(width: 18, height: 18)
+        icon?.accessibilityDescription = "NinjaClipy"
+        statusItem.button?.image = icon
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
