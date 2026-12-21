@@ -325,7 +325,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "Quit NinjaClipy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
-    @objc func openAccessibility() { promptForAccessibility() }
+    @objc func openAccessibility() {
+        promptForAccessibility()  // adds NinjaClipy to the list; macOS only shows its own prompt once
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
 
     @objc func pickShortcut(_ item: NSMenuItem) {
         if let raw = item.representedObject as? String, let s = Shortcut(rawValue: raw) {
