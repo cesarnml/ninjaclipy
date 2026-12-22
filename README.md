@@ -1,6 +1,8 @@
 # NinjaClipy
 
-Take a few screenshots, then paste them all into your AI chat at once, oldest first.
+**Take a few screenshots, paste them all at once.**
+
+Made for AI chats like Claude, Codex and ChatGPT. Shots land oldest first.
 
 - **Copy screenshots as you go.** Use `⌥⌘4` (selection) or `⌥⌘3` (whole screen), or macOS's own copy keys (`⌃⌘⇧4`, `⌃⌘⇧3`). Any copied image counts. A small toast shows each shot with the running count; click ✕ to drop a bad one.
 - **Paste the batch with `⌥⌘V`.** NinjaClipy puts every shot since your last paste on the clipboard as files, oldest first. Press `⌘V` in Claude, Codex or ChatGPT and they all land. Press `⌥⌘V` again with no new shots to paste the same batch somewhere else.
