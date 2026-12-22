@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-21, 0.3.0)
+# NinjaClipy handoff (2026-12-22, 0.3.1)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/main.swift` (one file).
 
@@ -20,6 +20,7 @@ The user takes single-use screenshots with the *copy* variant and wants them in 
 - Permissions are fine if asked calmly: only on first use of the feature, with a one-line why. Their "narc" reaction in 0.1 came from a cold ask that pointed at the wrong settings pane.
 - Targets: Claude desktop and Codex (both take a multi-file paste, tested by the user with a Finder copy). Antigravity attaches inconsistently; not a priority.
 - Version 2 candidates: a Raycast-like grid of the shelf (dim used shots), a one-by-one paste fallback for apps that can't take several files, opt-in auto-trash, a first-run tip about swapping macOS screenshot shortcuts.
+- Menu-bar icon (0.3.1): hooded head with knot tails and slanted eyes, no headband stripe (in one color it read as a sliced head). The user rejected round eyes as a blank stare; the icon should look ready to act. Source is `assets/MenuBarIcon.svg`, exported at 18 and 36 px.
 
 ## Verified
 - Self-test: 30 checks pass (shot detection, TIFF→PNG, batch order, re-paste, drop, relaunch, expiry, caps).
