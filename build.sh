@@ -1,19 +1,55 @@
 #!/bin/bash
 # Usage: ./build.sh [install]   (install copies the app to ~/Applications)
+# Fetches Sparkle (the update framework) once into build/, checked against a pinned hash.
 set -euo pipefail
 cd "$(dirname "$0")"
 APP=build/NinjaClipy.app
-rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
-swiftc -O -swift-version 5 Sources/main.swift -o "$APP/Contents/MacOS/NinjaClipy"
+SPARKLE_VERSION=2.11.0
+SPARKLE_SHA256=34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e
+SPARKLE=build/Sparkle-$SPARKLE_VERSION
+
+if [ ! -d "$SPARKLE" ]; then
+  mkdir -p build
+  curl -fsSL -o "$SPARKLE.tar.xz" \
+    "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+  echo "$SPARKLE_SHA256  $SPARKLE.tar.xz" | shasum -a 256 -c - >/dev/null
+  rm -rf "$SPARKLE.tmp"; mkdir "$SPARKLE.tmp"
+  tar -xJf "$SPARKLE.tar.xz" -C "$SPARKLE.tmp"
+  mv "$SPARKLE.tmp" "$SPARKLE"; rm "$SPARKLE.tar.xz"
+fi
+
+rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
+# Universal, and built for the macOS version Info.plist promises (swiftc defaults to this Mac's).
+MIN=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' Info.plist)
+pids=()
+for arch in arm64 x86_64; do
+  swiftc -O -swift-version 5 -target "$arch-apple-macos$MIN" -F "$SPARKLE" -framework Sparkle \
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+    Sources/main.swift -o "build/NinjaClipy-$arch" & pids+=($!)
+done
+for p in "${pids[@]}"; do wait "$p"; done
+lipo -create build/NinjaClipy-arm64 build/NinjaClipy-x86_64 -output "$APP/Contents/MacOS/NinjaClipy"
+rm build/NinjaClipy-arm64 build/NinjaClipy-x86_64
+
 cp Info.plist "$APP/Contents/Info.plist"
-mkdir -p "$APP/Contents/Resources"
 cp assets/MenuBarIconTemplate.png assets/MenuBarIconTemplate@2x.png "$APP/Contents/Resources/"
 # App icon: Icon Composer file -> Assets.car + AppIcon.icns (macOS masks and shades it itself).
-xcrun actool --compile "$APP/Contents/Resources" --platform macosx --minimum-deployment-target 13.0 \
+xcrun actool --compile "$APP/Contents/Resources" --platform macosx --minimum-deployment-target "$MIN" \
   --app-icon AppIcon --output-partial-info-plist /dev/null assets/AppIcon.icon >/dev/null
+FW="$APP/Contents/Frameworks/Sparkle.framework"
+ditto "$SPARKLE/Sparkle.framework" "$FW"
+rm -rf "$FW/XPCServices" "$FW/Versions/B/XPCServices"  # only sandboxed apps need these
+
 # A stable signing identity keeps the Accessibility grant across rebuilds.
-ID=$(security find-identity -v -p codesigning | grep -E "Developer ID Application|Apple Development" | head -1 | awk '{print $2}' || true)
-codesign --force --options runtime --sign "${ID:--}" "$APP"
+identity() { security find-identity -v -p codesigning | grep "$1" | head -1 | awk '{print $2}' || true; }
+ID=$(identity "Developer ID Application"); [ -n "$ID" ] || ID=$(identity "Apple Development")
+# Hardened runtime needs a team ID to load Sparkle, so ad-hoc builds go without it.
+SIGN=(codesign --force --sign "${ID:--}"); [ -z "$ID" ] || SIGN+=(--options runtime)
+# Inside out; Sparkle's docs say not to use --deep.
+"${SIGN[@]}" "$FW/Versions/B/Autoupdate"
+"${SIGN[@]}" "$FW/Versions/B/Updater.app"
+"${SIGN[@]}" "$FW"
+"${SIGN[@]}" "$APP"
 echo "built $APP (signed with ${ID:-ad-hoc})"
 if [ "${1:-}" = "install" ]; then
   mkdir -p ~/Applications; rm -rf ~/Applications/NinjaClipy.app

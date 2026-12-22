@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-22, 0.3.1)
+# NinjaClipy handoff (2026-12-22, 0.4.0)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/main.swift` (one file).
 
@@ -40,4 +40,10 @@ Fixed: the toast was captured in the next `⌥⌘3` shot; a re-copied image afte
 - Expiry runs only while NinjaClipy is running (at launch and every 5 minutes), so a shot can outlive 24 hours if the app is quit for days.
 - Image conversion runs on the main thread; a huge TIFF copy could stall the UI briefly. Screenshot copies are PNG, so this was left alone.
 - Any copied image counts (a browser "Copy Image" too); a copy carrying text alongside is ignored.
-- Public repo since 2026-12-22: https://github.com/cesarnml/ninjaclipy. MIT licensed. No downloadable release yet; a release means `./build.sh install` locally.
+- Public repo since 2026-12-22: https://github.com/cesarnml/ninjaclipy. MIT licensed.
+
+## Releases and updates (0.4.0)
+- `./release.sh "What changed"` builds, notarizes (keychain profile `speakit`), staples and publishes a GitHub release holding the zip and `appcast.xml`. The feed URL is `releases/latest/download/appcast.xml`, so every release must carry an appcast; the script publishes from a draft so it's never missing.
+- Updates are signed with the Sparkle key stored in the login keychain under account `ninjaclipy`. If that key is lost, installed copies can't be updated. Back it up: `build/Sparkle-2.11.0/bin/generate_keys --account ninjaclipy -x <file>`.
+- A daily check that finds an update shows a toast and an "Install NinjaClipy X…" menu item, never a window over the user's work. The user turns the check off with Check Daily.
+- Renaming the app: keep the bundle id `com.cesar.NinjaClipy` and the Sparkle key, and installed copies update straight across. GitHub redirects the feed URL after a repo rename as long as the old name isn't reused.

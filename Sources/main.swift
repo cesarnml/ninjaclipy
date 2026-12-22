@@ -1,11 +1,12 @@
 import AppKit
 import Carbon.HIToolbox
 import ServiceManagement
+import Sparkle
 
 // NinjaClipy: copy screenshots as you go, then paste them all at once with ⌥⌘V.
 // Every copied image lands on a private "shelf" (the app's own folder). Shots copied since
 // the last paste form the batch. Shots are deleted after 24 hours; there is nothing to manage.
-// Local only: no network code.
+// Screenshots stay local. The only network use is Sparkle asking GitHub for a new version once a day.
 
 let shotLifetime: TimeInterval = 24 * 60 * 60
 let maxShotBytes = 25 * 1024 * 1024     // a single image bigger than this is not kept
@@ -425,7 +426,7 @@ final class Welcome: NSObject, NSWindowDelegate {
             row(symbol: "camera.viewfinder", title: "Screenshot keys",
                 detail: "⌥⌘4 captures a selection and ⌥⌘3 the whole screen, straight into your batch. macOS calls this Screen & System Audio Recording. Skip it if you copy screenshots with macOS's own keys.",
                 buttons: [shotButton, restartButton], hint: shotHint),
-            text("No network code: nothing leaves this Mac. Shots are kept in NinjaClipy's own folder and deleted after 24 hours. You can change all of this later from the menu-bar icon.",
+            text("Your screenshots never leave this Mac; NinjaClipy only goes online to look for its own updates. Shots are kept in NinjaClipy's own folder and deleted after 24 hours. You can change all of this later from the menu-bar icon.",
                  size: 11, color: .tertiaryLabelColor, width: full),
             doneBar,
         ])
@@ -542,6 +543,44 @@ final class Welcome: NSObject, NSWindowDelegate {
     }
 }
 
+// MARK: - Updates
+
+/// Sparkle, with quiet reminders: a daily check that finds an update shows a toast and a menu item
+/// instead of opening a window over whatever the user is doing.
+final class Updates: NSObject, SPUStandardUserDriverDelegate {
+    private(set) var ready: String?  // version waiting for the user, if any
+    var onFound: ((String) -> Void)?
+    private lazy var controller = SPUStandardUpdaterController(
+        startingUpdater: false, updaterDelegate: nil, userDriverDelegate: self)
+
+    func start() { controller.startUpdater() }
+
+    var automatic: Bool {
+        get { controller.updater.automaticallyChecksForUpdates }
+        set { controller.updater.automaticallyChecksForUpdates = newValue }
+    }
+
+    /// Also brings up an update that a daily check already found.
+    func check() {
+        NSApp.activate(ignoringOtherApps: true)
+        controller.checkForUpdates(nil)
+    }
+
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool {
+        false
+    }
+
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        guard !handleShowingUpdate else { return }
+        ready = update.displayVersionString
+        onFound?(update.displayVersionString)
+    }
+
+    func standardUserDriverWillFinishUpdateSession() { ready = nil }
+}
+
 // MARK: - App
 
 var delegateRef: AppDelegate?
@@ -550,6 +589,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var shelf: Shelf!
     let toast = Toast()
     let welcome = Welcome()
+    let updates = Updates()
     var statusItem: NSStatusItem!
     var timers: [Timer] = []
     var activity: NSObjectProtocol?
@@ -599,6 +639,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let front = NSWorkspace.shared.frontmostApplication { track(front) }
         refreshHotKeys()
         if !Prefs.onboarded { welcome.show() }
+        updates.onFound = { [weak self] v in self?.toast.show(text: "NinjaClipy \(v) ready in the menu") }
+        updates.start()
     }
 
     // MARK: Clipboard
@@ -754,6 +796,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if Prefs.autoPaste && !AXIsProcessTrusted() {
             add(menu, "⚠︎ ⌘V for You Needs Permission…", #selector(showWelcome))
         }
+        if let v = updates.ready { add(menu, "Install NinjaClipy \(v)…", #selector(checkForUpdates)) }
         menu.addItem(.separator())
 
         add(menu, "Screenshot Keys ⌥⌘3 / ⌥⌘4", #selector(toggleScreenshotKeys)).state = Prefs.screenshotKeys ? .on : .off
@@ -766,6 +809,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(menu, "Launch at Login", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
         add(menu, "Clear Shelf", #selector(clearShelf)).isEnabled = !shelf.shots.isEmpty
         add(menu, "Set Up…", #selector(showWelcome))
+
+        menu.addItem(.separator())
+        add(menu, "Check for Updates…", #selector(checkForUpdates))
+        add(menu, "Check Daily", #selector(toggleAutoUpdate)).state = updates.automatic ? .on : .off
 
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit NinjaClipy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -794,6 +841,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Prefs.autoPaste = true
         if !AXIsProcessTrusted() { welcome.show() }
     }
+
+    @objc func checkForUpdates() { updates.check() }
+
+    @objc func toggleAutoUpdate() { updates.automatic.toggle() }
 
     @objc func showWelcome() { welcome.show() }
 
