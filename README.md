@@ -25,3 +25,6 @@ open ~/Applications/NinjaClipy.app
 Builds are signed with your Developer ID so permission grants survive rebuilds.
 
 Logic self-test: `build/NinjaClipy.app/Contents/MacOS/NinjaClipy --selftest`
+
+## License
+[MIT](LICENSE)

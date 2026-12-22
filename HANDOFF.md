@@ -40,4 +40,4 @@ Fixed: the toast was captured in the next `⌥⌘3` shot; a re-copied image afte
 - Expiry runs only while NinjaClipy is running (at launch and every 5 minutes), so a shot can outlive 24 hours if the app is quit for days.
 - Image conversion runs on the main thread; a huge TIFF copy could stall the UI briefly. Screenshot copies are PNG, so this was left alone.
 - Any copied image counts (a browser "Copy Image" too); a copy carrying text alongside is ignored.
-- Public repo since 2026-12-22: https://github.com/cesarnml/ninjaclipy. No license or downloadable release yet; a release means `./build.sh install` locally.
+- Public repo since 2026-12-22: https://github.com/cesarnml/ninjaclipy. MIT licensed. No downloadable release yet; a release means `./build.sh install` locally.
