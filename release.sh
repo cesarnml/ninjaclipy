@@ -7,7 +7,7 @@
 # --beta: a pre-release. New downloads get it; installed copies aren't offered it until --promote.
 #
 # Needs: the Developer ID cert, a notarytool keychain profile (NOTARY_PROFILE, default speakit),
-# the "ninjaclipy" Sparkle key in the login keychain, and gh logged in.
+# the "ninjaclipy" Sparkle key in the login keychain, uv, and gh logged in.
 set -euo pipefail
 cd "$(dirname "$0")"
 NOTARY_PROFILE="${NOTARY_PROFILE:-speakit}"
@@ -71,12 +71,10 @@ ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/$NAME.zip"
   --download-url-prefix "https://github.com/$REPO/releases/download/$TAG/" "$OUT"
 grep -q 'sparkle:edSignature' "$OUT/appcast.xml" || die "the appcast isn't signed"
 
-# The download for people: drag the app to Applications.
+# The download for people: drag the app to Applications. The window's art is in assets/dmg.
 DMG=build/NinjaClipy.dmg
-rm -rf build/dmg "$DMG"; mkdir -p build/dmg
-cp -R "$APP" build/dmg/
-create-dmg --volname NinjaClipy --window-size 540 360 --icon-size 112 --icon NinjaClipy.app 140 170 \
-  --app-drop-link 400 170 --hide-extension NinjaClipy.app --no-internet-enable "$DMG" build/dmg >/dev/null \
+rm -f "$DMG"
+uvx --quiet --from 'dmgbuild==2.0.0' dmgbuild -s assets/dmg/settings.py -D app="$APP" NinjaClipy "$DMG" >/dev/null \
   || die "couldn't make the DMG"
 codesign --sign "$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -1 | awk '{print $2}')" --timestamp "$DMG"
 notarize "$DMG"
