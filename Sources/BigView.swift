@@ -7,9 +7,12 @@ import SwiftUI
 struct BigView: View {
     let shots: [Shot]
     @ObservedObject var flip: Flipper
-    let url: (Shot) -> URL
+    let url: (Shot) -> URL        // untouched
+    let small: (Shot) -> URL      // with what's drawn on it
     let picked: (Shot) -> Bool
     let toggle: (Shot) -> Void
+    let draw: (Shot, [Stroke]) -> Void
+    @Binding var pen: Bool
     let close: () -> Void
     @State private var image: NSImage?
 
@@ -20,12 +23,14 @@ struct BigView: View {
                     Look.stage
                     if let image {
                         // Small selections grow too, up to twice their size: past that they only get blurry.
-                        Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: image.size.width * 2, maxHeight: image.size.height * 2)
+                        Image(nsImage: image).resizable().scaledToFit()
+                            .overlay { PenLayer(strokes: s.drawing ?? [], on: pen) { draw(s, (s.drawing ?? []) + [$0]) }.id(s.id) }
+                            .frame(maxWidth: image.size.width * 2, maxHeight: image.size.height * 2)
                     }
                 }
-                .contentShape(Rectangle()).onTapGesture(perform: close)
+                .contentShape(Rectangle()).onTapGesture { if !pen { close() } }
                 .accessibilityAddTraits(.isButton).accessibilityLabel("Close")
-                .overlay { if shots.count > 1 { Arrows(flip: flip, size: 40).padding(14) } }
+                .overlay { if shots.count > 1, !pen { Arrows(flip: flip, size: 40).padding(14) } }
                 Divider()
                 bar(s)
             }
@@ -37,7 +42,7 @@ struct BigView: View {
         }
     }
 
-    private func load(_ s: Shot) { image = NSImage(contentsOf: url(s)) }
+    private func load(_ s: Shot) { image = NSImage(contentsOf: url(s)) }  // the untouched one: the lines are drawn over it
 
     private func bar(_ s: Shot) -> some View {
         let on = picked(s)
@@ -53,10 +58,17 @@ struct BigView: View {
                 .buttonStyle(.plain).help(on ? "Click to leave it out" : "Click to put it in")
                 KeyCaps(keys: "↩")
             }
-            .frame(width: 210, alignment: .leading)  // the strip doesn't move when the words change
-            if shots.count > 1 { Strip(shots: shots, flip: flip, url: url, picked: picked) } else { Spacer() }
-            Button(action: close) { HStack(spacing: 7) { Text("Close"); KeyCaps(keys: "Esc") }.contentShape(Rectangle()) }.buttonStyle(.plain)
-                .frame(width: shots.count > 1 ? 210 : nil, alignment: .trailing)
+            .frame(width: 300, alignment: .leading)  // the strip doesn't move when the words change
+            if shots.count > 1 { Strip(shots: shots, flip: flip, url: small, picked: picked) } else { Spacer() }
+            HStack(spacing: 14) {
+                // Off the picture, so all of it can be drawn on. Its place is kept while there's nothing to clear.
+                Button("Clear drawing") { draw(s, []) }
+                    .opacity(s.hasDrawing ? 1 : 0).disabled(!s.hasDrawing).accessibilityHidden(!s.hasDrawing).help("⌘Z takes back one line")
+                RoundButton(symbol: "pencil", help: pen ? "Put the pen away (P)" : "Draw on it (P)", size: 34, lit: pen) { pen.toggle() }
+                    .accessibilityAddTraits(pen ? .isSelected : [])
+                Button(action: close) { HStack(spacing: 7) { Text("Close"); KeyCaps(keys: "Esc") }.contentShape(Rectangle()) }.buttonStyle(.plain)
+            }
+            .fixedSize().frame(width: 300, alignment: .trailing)
         }
         .padding(.horizontal, 20).frame(height: 68)
     }
@@ -75,7 +87,7 @@ private struct Strip: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 8) {
                         ForEach(shots, id: \.id) { s in
-                            StripShot(url: url(s), here: s.id == flip.at, out: !picked(s)) { flip.at = s.id }.id(s.id)
+                            StripShot(url: url(s), stamp: s.stamp, here: s.id == flip.at, out: !picked(s)) { flip.at = s.id }.id(s.id)
                         }
                     }
                     .padding(.horizontal, 4).frame(minWidth: geo.size.width, minHeight: geo.size.height)
@@ -89,6 +101,7 @@ private struct Strip: View {
 
 private struct StripShot: View {
     let url: URL
+    let stamp: Int
     let here: Bool
     let out: Bool
     let jump: () -> Void
@@ -105,7 +118,7 @@ private struct StripShot: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).animation(.easeOut(duration: 0.12), value: here)
-        .task(id: url) { image = await Thumbs.load(url, size: 160) }
+        .task(id: "\(url.path)\(stamp)") { image = await Thumbs.load(url, stamp: stamp, size: 160) }
         .accessibilityLabel(out ? "Shot, left out" : "Shot").accessibilityAddTraits(here ? .isSelected : [])
     }
 }
@@ -121,6 +134,9 @@ func step(_ ids: [String], from: String?, by n: Int) -> String? {
 
 final class ViewerModel: ObservableObject {
     @Published var tick = 0
+    @Published var pen = false
+    /// What each shot looked like before each change, so ⌘Z brings back a cleared drawing too.
+    var before: [String: [Shelf.Before]] = [:]
 }
 
 struct ViewerView: View {
@@ -128,11 +144,12 @@ struct ViewerView: View {
     let flip: Flipper
     let shelf: Shelf
     let toggle: (String) -> Void
+    let draw: (String, [Stroke]) -> Void
     let close: () -> Void
     var body: some View {
         let _ = model.tick
-        BigView(shots: flip.ids.compactMap { id in shelf.shots.first { $0.id == id } }, flip: flip, url: shelf.url,
-                picked: { shelf.bundle.contains($0.id) }, toggle: { toggle($0.id) }, close: close)
+        BigView(shots: flip.ids.compactMap { id in shelf.shots.first { $0.id == id } }, flip: flip, url: shelf.originalURL, small: shelf.url,
+                picked: { shelf.bundle.contains($0.id) }, toggle: { toggle($0.id) }, draw: { draw($0.id, $1) }, pen: $model.pen, close: close)
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(ninjaRed, lineWidth: 2))
     }
@@ -150,6 +167,7 @@ final class Viewer: NSObject, NSWindowDelegate {
     private var panel: KeyPanel?
     private var back: NSWindow?   // the shelf, when it came from there
     private let model = ViewerModel()
+    private weak var shelf: Shelf?
 
     var isOpen: Bool { panel != nil }
 
@@ -170,10 +188,34 @@ final class Viewer: NSObject, NSWindowDelegate {
         let toggle: (String) -> Void = { [weak self, weak app] id in
             app?.shelf.toggle(id); app?.showCount(); self?.model.tick += 1
         }
-        p.contentView = FirstClickHost(rootView: ViewerView(model: model, flip: flip, shelf: app.shelf, toggle: toggle, close: { [weak self] in self?.close() }))
+        model.pen = false
+        model.before = [:]
+        let draw: (String, [Stroke]) -> Void = { [weak self, weak app] id, strokes in
+            guard let self, let app, var was = app.shelf.before(id) else { return }
+            app.shelf.draw(strokes, on: id)
+            app.shelf.settle(&was)
+            self.model.before[id, default: []].append(was)
+            app.showCount()
+            self.model.tick += 1
+        }
+        let undo: () -> Void = { [weak self, weak app] in
+            guard let self, let app, let id = flip.at, let s = app.shelf.shots.first(where: { $0.id == id }) else { return }
+            // Past what was drawn since this opened, it takes back older lines one by one.
+            if let was = self.model.before[id]?.popLast() { app.shelf.undo(was) }
+            else if let d = s.drawing { app.shelf.draw(Array(d.dropLast()), on: id) } else { return }
+            app.showCount()
+            self.model.tick += 1
+        }
+        shelf = app.shelf
+        app.shelf.onDrawn = { [weak self, weak app] in self?.model.tick += 1; app?.main.model.refresh() }
+        p.contentView = FirstClickHost(rootView: ViewerView(model: model, flip: flip, shelf: app.shelf, toggle: toggle, draw: draw, close: { [weak self] in self?.close() }))
         p.onKey = { [weak self] e in
             guard let self else { return false }
+            var letter = e.charactersIgnoringModifiers?.lowercased() ?? ""
+            if letter.unicodeScalars.first?.isASCII != true { letter = [6: "z", 35: "p"][e.keyCode] ?? "" }  // Thai and others: by the key's place
+            if e.modifierFlags.intersection([.command, .option, .control, .shift]) == .command, letter == "z" { undo(); return true }
             guard e.modifierFlags.isDisjoint(with: [.command, .option, .control]) else { return false }
+            if letter == "p" { if !e.isARepeat { self.model.pen.toggle() }; return true }
             switch e.keyCode {
             case 53, 49: if !e.isARepeat { self.close() }                                        // Esc, Space
             case 123: flip.go(-1)                                                                // ←
@@ -193,6 +235,7 @@ final class Viewer: NSObject, NSWindowDelegate {
     func close() {
         guard let p = panel else { return }
         panel = nil
+        shelf?.finishDrawings()  // whatever is dragged or pasted next has them on it
         let b = back
         back = nil
         p.orderOut(nil)

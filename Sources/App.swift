@@ -131,6 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         opened = []
     }
 
+    func applicationWillTerminate(_ note: Notification) { shelf?.finishDrawings() }
+
     // MARK: Links
 
     func application(_ a: NSApplication, open urls: [URL]) {
@@ -346,6 +348,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !pasting else { return }
         viewer.close()  // it has the keyboard; the paste belongs to the app underneath
         poll()  // pick up a shot copied just before the shortcut
+        shelf.finishDrawings()
         heldPolls = 3  // no preview while the keys of this press are still down
         shelf.expire()
         guard let app = NSWorkspace.shared.frontmostApplication, let bid = app.bundleIdentifier else { return }
@@ -375,7 +378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if shelf.isRepeat(in: bid), !sure { stopRepeat(shots.count, app, bid) } else { paste(shots, into: app, bid) }
                 return
             }
-            let (which, twin) = Prompt.missing(shots.map(\.file), attached: attached, newestCopied: !sure && copied != nil && copied == shots.last?.id)
+            let (which, twin) = Prompt.missing(shots.map(\.file), attached: attached, newestCopied: !sure && copied != nil && copied == shots.last?.id && shots.last?.hasDrawing != true)
             let there = shots.count - which.count - (twin ? 1 : 0)
             if twin { repeatAsked = (bid, Date()) }
             guard !which.isEmpty else {

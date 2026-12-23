@@ -140,11 +140,20 @@ struct Shot: Codable, Equatable {
     let id: String
     let date: Date
     var pastedAt: Date?
-    let bytes: Int
+    var bytes: Int
     var name: String?  // absent on shots kept by 0.4 and earlier
     var app: String?   // the app in front when it was copied; absent before 0.6
     var usedIn: [String]?  // apps it was pasted into, first to last; absent before 0.6
-    var file: String { name ?? id + ".png" }
+    var drawing: [Stroke]?   // lines drawn on it; absent before 0.9
+    var version: Int?        // goes up when a pasted shot is drawn on
+    var drawn: String?       // the picture with those lines, kept beside the untouched one
+    var drawnAt: Date?       // tells one version of that picture from the next
+    var old: [String]?       // drawn versions that were pasted
+    var original: String { name ?? id + ".png" }
+    var files: [String] { [original] + (old ?? []) + (drawn.map { [$0] } ?? []) }
+    var file: String { drawn ?? original }
+    var stamp: Int { drawnAt.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0 }
+    var hasDrawing: Bool { drawing?.isEmpty == false }
 }
 
 /// Named as macOS names its own screenshots, so a pasted file says what it is.
@@ -185,13 +194,18 @@ final class Shelf {
     }
 
     func url(_ s: Shot) -> URL { dir.appendingPathComponent(s.file) }
+    func originalURL(_ s: Shot) -> URL { dir.appendingPathComponent(s.original) }
     /// The bundle, unless it has been pasted already.
     var batch: [Shot] { pasted ? [] : next.shots }
     var totalBytes: Int { shots.reduce(0) { $0 + $1.bytes } }
 
     private func load() {
         if let d = try? Data(contentsOf: indexURL), let idx = try? JSONDecoder().decode(Index.self, from: d) {
-            shots = idx.shots.filter { fm.fileExists(atPath: url($0).path) }
+            shots = idx.shots.filter { fm.fileExists(atPath: originalURL($0).path) }
+            for i in shots.indices where shots[i].hasDrawing && shots[i].drawn.map({ fm.fileExists(atPath: dir.appendingPathComponent($0).path) }) != true {
+                shots[i].drawn = nil
+                unfinished[shots[i].id] = 0
+            }
             let fresh = shots.filter { $0.pastedAt == nil }.map(\.id)
             bundle = idx.bundle ?? (fresh.isEmpty ? idx.lastBatch ?? [] : fresh)
             pasted = idx.pasted ?? fresh.isEmpty
@@ -199,11 +213,12 @@ final class Shelf {
             lastApp = idx.lastApp
         }
         // A file the index doesn't know about is left over from a crash: remove it.
-        let known = Set(shots.map(\.file))
+        let known = Set(shots.flatMap(\.files))
         for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".png") && !known.contains(f) {
             try? fm.removeItem(at: dir.appendingPathComponent(f))
         }
         pruneBundle()
+        finishDrawings()
     }
 
     private func save() {
@@ -227,13 +242,18 @@ final class Shelf {
         shots.append(shot)
         if pasted { bundle = []; pasted = false }
         bundle.append(id)
+        trim(keeping: id)  // also saves
+        return shot
+    }
+
+    /// Lets the oldest go once there's too much.
+    private func trim(keeping id: String) {
         var drop: [String] = []
         var count = shots.count, total = totalBytes
-        for s in shots where count > 1 && (count > maxShots || total > maxShelfBytes) {
+        for s in shots where s.id != id && (count > maxShots || total > maxShelfBytes) {
             drop.append(s.id); count -= 1; total -= s.bytes
         }
-        remove(drop)  // also saves
-        return shot
+        remove(drop)
     }
 
     /// Removes shots older than the lifetime. Returns true if anything went.
@@ -247,7 +267,10 @@ final class Shelf {
 
     func remove(_ ids: [String]) {
         let set = Set(ids)
-        for s in shots where set.contains(s.id) { try? fm.removeItem(at: url(s)) }
+        for s in shots where set.contains(s.id) {
+            s.files.forEach { try? fm.removeItem(at: dir.appendingPathComponent($0)) }
+            unfinished[s.id] = nil
+        }
         shots.removeAll { set.contains($0.id) }
         pruneBundle()
         save()
@@ -279,6 +302,106 @@ final class Shelf {
     }
 
     func toggle(_ id: String) { pick(bundle.contains(id) ? bundle.filter { $0 != id } : bundle + [id]) }
+
+    // MARK: Drawing
+
+    /// Drawings whose picture isn't made yet, and the turn each belongs to. Making one takes a moment, so it waits for the pen to rest.
+    private var unfinished: [String: Int] = [:]
+    private var turn = 0
+    private static let drawer = DispatchQueue(label: "drawing", qos: .userInitiated)
+    var onDrawn: (() -> Void)?
+
+    /// Lines on a shot. The untouched picture stays underneath, so no lines means it's as it was.
+    /// Drawing puts it in the next paste, and so does any change to one that was pasted.
+    func draw(_ strokes: [Stroke], on id: String) {
+        guard let i = shots.firstIndex(where: { $0.id == id }) else { return }
+        let sent = shots[i].pastedAt != nil
+        if sent {
+            // A new name tells the two apart, for you and for what's in your prompt. The one that was sent stays: it may still be needed there.
+            if let d = shots[i].drawn { shots[i].old = (shots[i].old ?? []) + [d]; shots[i].drawn = nil }
+            shots[i].version = (shots[i].version ?? 1) + 1
+            shots[i].pastedAt = nil
+            shots[i].usedIn = nil
+        }
+        if sent || !strokes.isEmpty {
+            if pasted { bundle = []; pasted = false }
+            if !bundle.contains(id) { bundle.append(id) }
+        }
+        set(strokes, at: i)
+    }
+
+    /// How a shot stood before a change to its drawing, its place in the next paste included.
+    struct Before {
+        fileprivate let shot: Shot
+        fileprivate let bundle: [String], pasted: Bool
+        fileprivate var after: [String] = []
+        var strokes: [Stroke] { shot.drawing ?? [] }
+    }
+    func before(_ id: String) -> Before? { shots.first { $0.id == id }.map { Before(shot: $0, bundle: bundle, pasted: pasted) } }
+    /// Call once the change is made.
+    func settle(_ b: inout Before) { b.after = bundle }
+
+    /// Takes a change back whole. What's picked goes back too, unless you've picked something else since.
+    func undo(_ b: Before) {
+        guard let i = shots.firstIndex(where: { $0.id == b.shot.id }) else { return }
+        if let d = shots[i].drawn, d != b.shot.drawn { try? fm.removeItem(at: dir.appendingPathComponent(d)) }
+        let used = shots[i].pastedAt != nil
+        if !used { shots[i] = b.shot }
+        if !used, bundle == b.after { bundle = b.bundle; pasted = b.pasted }
+        set(b.strokes, at: i)
+    }
+
+    private func set(_ strokes: [Stroke], at i: Int) {
+        let id = shots[i].id
+        shots[i].drawing = strokes.isEmpty ? nil : strokes
+        if strokes.isEmpty {
+            unfinished[id] = nil
+            if let d = shots[i].drawn { try? fm.removeItem(at: dir.appendingPathComponent(d)) }
+            shots[i].drawn = nil
+            shots[i].bytes = size(of: shots[i])
+            save()
+            onDrawn?()
+            return
+        }
+        turn += 1
+        let mine = turn
+        unfinished[id] = mine
+        save()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self, self.unfinished[id] == mine, let s = self.shots.first(where: { $0.id == id }) else { return }
+            let from = self.originalURL(s)
+            Self.drawer.async {
+                let png = (try? Data(contentsOf: from)).flatMap { Pen.draw(strokes, on: $0) }
+                DispatchQueue.main.async { if self.unfinished[id] == mine { self.keep(png, for: id) } }
+            }
+        }
+    }
+
+    /// Right now, for a paste that can't wait.
+    func finishDrawings() {
+        for id in unfinished.keys {
+            guard let s = shots.first(where: { $0.id == id }) else { unfinished[id] = nil; continue }
+            keep((try? Data(contentsOf: originalURL(s))).flatMap { Pen.draw(s.drawing ?? [], on: $0) }, for: id)
+        }
+    }
+
+    private func keep(_ png: Data?, for id: String) {
+        // Couldn't be made or saved: it stays unfinished, and the next paste tries again.
+        guard let png, let i = shots.firstIndex(where: { $0.id == id }) else { return }
+        let v = shots[i].version ?? 1
+        let name = shots[i].drawn ?? (shots[i].original as NSString).deletingPathExtension + (v > 1 ? " drawn \(v).png" : " drawn.png")
+        do { try png.write(to: dir.appendingPathComponent(name), options: .atomic) } catch { return }
+        unfinished[id] = nil
+        shots[i].drawn = name
+        shots[i].drawnAt = Date()
+        shots[i].bytes = size(of: shots[i])
+        trim(keeping: id)  // also saves
+        onDrawn?()
+    }
+
+    private func size(of s: Shot) -> Int {
+        s.files.reduce(0) { $0 + ((try? fm.attributesOfItem(atPath: dir.appendingPathComponent($1).path)[.size] as? Int) ?? 0) }
+    }
 
     /// Pasting it again where it just went is a slip far more often than a wish.
     func isRepeat(in app: String?) -> Bool { pasted && !next.shots.isEmpty && app != nil && app == lastApp }

@@ -6,8 +6,8 @@ import SwiftUI
 /// Small versions of the shots, made once: a full-screen shot is far bigger than its spot in the grid.
 enum Thumbs {
     private static let cache = NSCache<NSString, NSImage>()
-    static func load(_ url: URL, size: CGFloat = 640) async -> NSImage? {
-        let key = "\(url.path)#\(Int(size))" as NSString
+    static func load(_ url: URL, stamp: Int = 0, size: CGFloat = 640) async -> NSImage? {
+        let key = "\(url.path)#\(Int(size))#\(stamp)" as NSString
         if let hit = cache.object(forKey: key) { return hit }
         let cg = await Task.detached(priority: .userInitiated) { () -> CGImage? in
             guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
@@ -287,6 +287,13 @@ struct ShotCell: View {
             .overlay(alignment: .topLeading) {
                 if on { Check(on: true).padding(8).allowsHitTesting(false) }
             }
+            .overlay(alignment: .bottomTrailing) {
+                if shot.hasDrawing {
+                    Image(systemName: "pencil").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 22, height: 22).background(Circle().fill(Look.coral)).padding(8).allowsHitTesting(false)
+                        .help("Drawn on").accessibilityLabel("Drawn on")
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if over {
                     HStack(spacing: 6) {
@@ -307,7 +314,7 @@ struct ShotCell: View {
             .font(.callout)
         }
         .onHover { over = $0; hover($0) }
-        .task(id: url) { image = await Thumbs.load(url) }
+        .task(id: "\(url.path)\(shot.stamp)") { image = await Thumbs.load(url, stamp: shot.stamp) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { click() }

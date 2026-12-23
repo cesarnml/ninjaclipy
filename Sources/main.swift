@@ -186,6 +186,38 @@ func selfTest() -> Int32 {
     fl.go(-1)
     check(fl.at == "d" && fl.nudge == -1, "an arrow moves on and gives a little")
 
+    // The pen
+    let big = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 400, pixelsHigh: 200, bitsPerSample: 8, samplesPerPixel: 4,
+                               hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    big.size = NSSize(width: 200, height: 100)  // Retina
+    let blank = big.representation(using: .png, properties: [:])!
+    let line = Stroke(points: (0...20).map { CGPoint(x: 0.1 + 0.04 * Double($0), y: 0.25) })
+    let inked = Pen.draw([line], on: blank).flatMap(NSBitmapImageRep.init(data:))
+    check(inked?.pixelsWide == 400 && inked?.size.width == 200, "a drawn shot keeps its size")
+    check((inked?.colorAt(x: 200, y: 50)?.redComponent ?? 0) > 0.8 && (inked?.colorAt(x: 200, y: 150)?.alphaComponent ?? 1) == 0, "the line goes where it was drawn")
+    let pdir = dir.appendingPathComponent("six"), pn = Shelf(dir: pdir)
+    pn.add(blank, now: day); pn.add(img(2), now: day.addingTimeInterval(1))
+    let pid = pn.shots[0].id
+    pn.draw([line], on: pid); pn.finishDrawings()
+    check(pn.shots.count == 2 && pn.shots[0].file.hasSuffix(" drawn.png") && FileManager.default.fileExists(atPath: pn.originalURL(pn.shots[0]).path), "drawing keeps one shot, and the untouched picture")
+    check(Shelf(dir: pdir).shots[0].drawing == [line], "a drawing survives a relaunch")
+    _ = pn.takeBatch(for: "a")
+    pn.draw([line, line], on: pid); pn.finishDrawings()
+    check(pn.next.shots.map(\.id) == [pid] && !pn.next.again && pn.shots[0].file.hasSuffix(" drawn 2.png"), "drawing on a pasted shot makes it new again")
+    check(FileManager.default.fileExists(atPath: pdir.appendingPathComponent((pn.shots[0].original as NSString).deletingPathExtension + " drawn.png").path), "the version that was sent stays")
+    _ = pn.takeBatch(for: "a")
+    var was = pn.before(pid)!
+    pn.draw([line], on: pid); pn.settle(&was); pn.finishDrawings()
+    pn.undo(was); pn.finishDrawings()
+    check(pn.shots[0].drawing == [line, line] && pn.isRepeat(in: "a") && pn.shots[0].usedIn == ["a"] && pn.shots[0].file.hasSuffix(" drawn 2.png"), "undoing puts everything back, the next paste too")
+    let other = pn.shots[1].id
+    pn.pick([other]); was = pn.before(pid)!
+    pn.draw([], on: pid); pn.settle(&was)
+    check(pn.bundle == [other, pid], "clearing one that was sent puts the clean one in")
+    check(pn.shots[0].file == pn.shots[0].original && (try? Data(contentsOf: pn.url(pn.shots[0]))) == blank, "clearing the drawing brings it back as it was")
+    pn.clear()
+    check(((try? FileManager.default.contentsOfDirectory(atPath: pdir.path)) ?? []).filter { $0.hasSuffix(".png") }.isEmpty, "deleting takes both pictures")
+
     // A one-at-a-time paste that stopped halfway
     let g = Shelf(dir: dir.appendingPathComponent("four"))
     for i in 1...3 { g.add(img(UInt8(i)), from: "com.example.a", now: day) }
@@ -230,7 +262,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
         }
     }
     sm.tab = .shelf
-    draw(NSHostingView(rootView: ViewerView(model: ViewerModel(), flip: Flipper(some.shots.map(\.id), at: some.shots.last?.id), shelf: some, toggle: { _ in }, close: {})), NSSize(width: 1400, height: 900), "big.png")
+    draw(NSHostingView(rootView: ViewerView(model: ViewerModel(), flip: Flipper(some.shots.map(\.id), at: some.shots.last?.id), shelf: some, toggle: { _ in }, draw: { _, _ in }, close: {})), NSSize(width: 1400, height: 900), "big.png")
     let urls = some.shots.suffix(3).map(some.url)
     popup(PopupContent(shots: Array(urls.suffix(1)), prunable: true, keys: "⌥⌘V"), "popup-new.png")
     popup(PopupContent(shots: urls, prunable: true, again: { true }, keys: "⌥⌘V"), "popup-bundle.png")
