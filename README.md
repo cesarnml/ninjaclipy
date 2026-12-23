@@ -1,37 +1,73 @@
-# NinjaClipy
+<p align="center"><a href="https://ninjaclipy.vercel.app"><img src="site/og.jpg" width="720" alt="NinjaClipy: take a few screenshots, paste them all at once"></a></p>
 
-**Take a few screenshots, paste them all at once.**
+<p align="center">
+  <a href="https://github.com/cesarnml/ninjaclipy/releases/download/v0.5.0/NinjaClipy.dmg"><b>Download for Mac</b></a>
+  &nbsp;·&nbsp; <a href="https://ninjaclipy.vercel.app">Website</a>
+  &nbsp;·&nbsp; Free, macOS 13 or later
+</p>
 
-Made for AI chats like Claude, Codex and ChatGPT. Shots land oldest first.
+You're showing Claude or ChatGPT a bug that takes four screenshots to explain. Copy one, paste it, go back, copy the next, paste it. Again, and again...
 
-- **Copy screenshots as you go.** Use `⌥⌘4` (selection) or `⌥⌘3` (whole screen), or macOS's own copy keys (`⌃⌘⇧4`, `⌃⌘⇧3`). Any copied image counts. A small toast shows each shot with the running count; click ✕ to drop a bad one.
-- **Paste the batch with `⌥⌘V`.** NinjaClipy puts every shot since your last paste on the clipboard as files, oldest first. Press `⌘V` in Claude, Codex or ChatGPT and they all land. Press `⌥⌘V` again with no new shots to paste the same batch somewhere else.
-- **Nothing to manage.** Shots live in NinjaClipy's own folder (`~/Library/Application Support/NinjaClipy/Shelf`) and are deleted after 24 hours. Your Screenshots folder is never touched.
-- **Your screenshots stay on your Mac.** NinjaClipy goes online only to ask GitHub for a new version once a day (turn off Check Daily in the menu to stop that). Copies marked concealed by password managers are skipped, and text is ignored.
+NinjaClipy lets you copy all four first. Then press **Option + Command + V** and they land in the chat together, oldest first.
+
+## How it works
+
+1. **Copy screenshots as you go.** Each one shows up in the corner of your screen, and the menu bar keeps count.
+2. **Press Option + Command + V** in Claude, ChatGPT, Codex, or wherever you're typing. They all go in.
+3. **That's it.** There's nothing to clean up. Shots delete themselves after 24 hours.
+
+Not sure what you're about to paste? Hold **Option + Command** for a moment and NinjaClipy shows you.
+
+Want to keep them? Open a folder in Finder and press the same keys.
 
 ## Install
-Download the zip from the [latest release](https://github.com/cesarnml/ninjaclipy/releases/latest), unzip it and drag NinjaClipy to Applications. Needs macOS 13 or later. Later versions install from the menu.
 
-## Permissions
-A welcome window on first launch offers both, each with one button, and shows a ✓ once macOS has it. Reopen it from the menu: Set Up….
-- **Screen & System Audio Recording**, for `⌥⌘3`/`⌥⌘4`. Not needed if you use macOS's own copy keys.
-- **Accessibility**, only if you turn on "Press ⌘V for Me", so `⌥⌘V` pastes in one step.
+[Download NinjaClipy](https://github.com/cesarnml/ninjaclipy/releases/download/v0.5.0/NinjaClipy.dmg), open it, and drag the ninja to Applications.
 
-## Menu
-Batch and shelf counts, Paste Batch, Screenshot Keys on/off, Press ⌘V for Me, Step Aside in <app> (frees the shortcuts while that app is in front; Xcode is on by default), Launch at Login, Clear Shelf, Set Up…, Check for Updates….
+Or with Homebrew:
 
-## Build
+```bash
+brew install --cask cesarnml/ninjaclipy/ninjaclipy
+```
+
+It's a beta. If something feels off, [tell me](https://github.com/cesarnml/ninjaclipy/issues).
+
+## Questions
+
+**Why does macOS warn me about it?**
+To paste for you, NinjaClipy needs a permission macOS describes as controlling your Mac. Window managers and clipboard apps ask for the same one. NinjaClipy uses it to press Paste, right after you press the shortcut. It opens the right page and shows you where to click, and you can take the permission back any time.
+
+**Can I use it without that?**
+Yes. Option + Command + V gets the batch ready, then you press Command + V yourself.
+
+**Which screenshots does it pick up?**
+The ones you copy: Control + Shift + Command + 4 on a Mac with standard settings, or NinjaClipy's own Option + Command + 4. Screenshots saved as files are left alone.
+
+**Does it change my normal copy and paste?**
+No. Command + V pastes what you last copied, same as always.
+
+**Where do my screenshots go?**
+Into NinjaClipy's own folder on your Mac, until they expire. They leave only when you paste them somewhere. The app goes online once a day to look for an update, and you can turn that off.
+
+**How do I remove it?**
+Quit it from the menu bar and drag it to the Trash.
+
+## For developers
+
+<details>
+<summary>Build, test and release</summary>
 
 ```bash
 ./build.sh install     # builds, signs, copies to ~/Applications
-open ~/Applications/NinjaClipy.app
 ```
 
-The first build downloads [Sparkle](https://sparkle-project.org) (updates) into `build/`. Builds are signed with your Developer ID, if you have one, so permission grants survive rebuilds.
+One Swift file, `Sources/main.swift`. The first build downloads [Sparkle](https://sparkle-project.org) (updates) into `build/`. Builds are signed with your Developer ID, if you have one, so permissions survive rebuilds.
 
-Release (maintainer): bump both versions in `Info.plist`, commit, push, then `./release.sh "What changed" "Another change"`. It notarizes the app and publishes it with its update feed as a GitHub release.
+- Self-test: `build/NinjaClipy.app/Contents/MacOS/NinjaClipy --selftest`
+- Draw the windows to PNGs: `--render-ui <folder>`, `--render-welcome <file>`
+- Try it with a separate shelf: `open -n --env NINJACLIPY_SHELF=/some/folder build/NinjaClipy.app`
+- Release (maintainer): bump both versions in `Info.plist`, commit, push, then `./release.sh [--beta] "What changed"`. `./release.sh --promote` turns a beta into the latest release.
 
-Logic self-test: `build/NinjaClipy.app/Contents/MacOS/NinjaClipy --selftest`
+</details>
 
-## License
-[MIT](LICENSE)
+[MIT license](LICENSE). Made by [Cesar](https://codewithcesar.blog).
