@@ -124,7 +124,7 @@ struct RingView: View {
 
 struct GuideCard: View {
     let close: () -> Void
-    static let size = NSSize(width: 300, height: 318)
+    static let size = NSSize(width: 300, height: 400)
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
@@ -150,8 +150,14 @@ struct GuideCard: View {
                 .font(.caption.bold()).padding(4)
                 .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary))
             }
-            Text("macOS warns about every app here the same way. NinjaClipy uses it to paste when you press \(Prefs.pasteKey.text), and to find the text box you're in. Remove it here any time.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Divider()
+            VStack(alignment: .leading, spacing: 5) {
+                Text("About that warning").font(.callout.bold())
+                Text("macOS shows it for every app here. It lists what an app could do, not what NinjaClipy does: paste when you press \(Prefs.pasteKey.text), and find the text box you're in.")
+                Text("It doesn't record your screen, your sound or what you type, and never will. Your screenshots stay on this Mac until you paste them somewhere.").fontWeight(.semibold).foregroundStyle(.primary)
+                Link("Check the code yourself", destination: URL(string: "https://github.com/cesarnml/ninjaclipy")!)
+            }
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .frame(width: 300, height: Self.size.height, alignment: .topLeading)

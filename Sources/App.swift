@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let updates = Updates()
     let guide = Guide()
     let settings = SettingsWindow()
+    let shelfWindow = ShelfWindow()
     var statusItem: NSStatusItem!
     var timers: [Timer] = []
     var activity: NSObjectProtocol?
@@ -71,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.setActivationPolicy(.accessory)
         delegateRef = self
         migratePrefs()
+        Prefs.applyLook()
         shelf = Shelf(dir: shelfDir())
         shelf.expire()
         welcome.app = self
@@ -145,10 +147,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func showNewShot(_ s: Shot) {
         popup.show(PopupContent(shots: [shelf.url(s)], title: "\(plural(shelf.batch.count)) ready", keys: Prefs.pasteKey.text, after: "to paste",
                                 bundle: shelf.batch.map(shelf.url)),
-                   at: .pointer, seconds: 3, onDragged: { [weak self] in self?.bundleDragged() })
+                   at: .pointer, seconds: 3, onOpen: { [weak self] in self?.openShelf(at: $0) }, onDragged: { [weak self] in self?.bundleDragged() })
     }
 
+    func openShelf(at u: URL) { shelfWindow.show(self, zoom: shelf.shots.first { shelf.url($0) == u }?.id) }
+
     func showNoShots(at spot: Spot) {
+        if !shelf.shots.isEmpty {
+            popup.show(PopupContent(title: "Nothing picked", detail: "Copy a screenshot, or pick some on the shelf.", keys: Prefs.shelfKey?.text,
+                                    after: "opens it"), at: spot, seconds: 5)
+            return
+        }
         let mac = MacKeys.current()
         popup.show(PopupContent(title: "No shots yet", detail: "Copy a screenshot first.", keys: mac.selection ?? mac.screen,
                                 after: mac.selection != nil ? "copies a selection" : "copies the whole screen"), at: spot, seconds: 5)
@@ -161,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func showCount() {
         let n = shelf.batch.count
         statusItem.button?.title = n > 0 ? "\(n)" : ""
+        shelfWindow.model.refresh()
     }
 
     // MARK: Preview
@@ -173,7 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let again = shelf.batch.isEmpty
         popup.show(PopupContent(shots: urls, title: again ? "Your last \(plural(shots.count))" : "\(plural(shots.count)) ready",
                                 keys: Prefs.pasteKey.text, after: "to paste \(again ? "again " : "")into \(app.localizedName ?? "this app")", bundle: urls),
-                   at: .typing(app), seconds: seconds, onDragged: { [weak self] in self?.bundleDragged() })
+                   at: .typing(app), seconds: seconds, onOpen: { [weak self] in self?.openShelf(at: $0) }, onDragged: { [weak self] in self?.bundleDragged() })
     }
 
     /// Holding the peek keys alone for about half a second shows the bundle. Part of the clipboard poll, so it costs nothing extra.
@@ -181,15 +191,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let keys = Prefs.peekKeys
         let held = KeyCombo.text(keys).count > 1 && NSEvent.modifierFlags.intersection([.option, .command, .shift, .control]) == keys
         heldPolls = held ? heldPolls + 1 : 0
-        if heldPolls == 2, !pasting, !hotKeys.isEmpty { showPreview(seconds: 3) }
+        if heldPolls == 2, !pasting, !NSApp.isActive, !hotKeys.isEmpty { showPreview(seconds: 3) }
     }
 
     // MARK: Hotkeys
 
     func installHotKeyHandler() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
-            DispatchQueue.main.async { delegateRef?.pasteBatch() }
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+            var hk = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                              nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
+            let id = hk.id
+            DispatchQueue.main.async { if id == 2 { delegateRef?.toggleShelf() } else { delegateRef?.pasteBatch() } }
             return noErr
         }, 1, &spec, nil, nil)
     }
@@ -199,22 +213,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hotKeys = []
     }
 
-    func registerHotKeys() {
+    func registerHotKeys(paste: Bool) {
         unregisterHotKeys()
         failedKeys = []
-        let k = Prefs.pasteKey
-        var ref: EventHotKeyRef?
-        if RegisterEventHotKey(k.code, k.mods, EventHotKeyID(signature: OSType(0x4E434C50), id: 1), GetApplicationEventTarget(), 0, &ref) == noErr {
-            hotKeys.append(ref)
-        } else {
-            failedKeys.append(k.text)
+        for (id, key) in [(1, paste ? Prefs.pasteKey : nil), (2, Prefs.shelfKey)] as [(UInt32, KeyCombo?)] {
+            guard let k = key else { continue }
+            var ref: EventHotKeyRef?
+            if RegisterEventHotKey(k.code, k.mods, EventHotKeyID(signature: OSType(0x4E434C50), id: id), GetApplicationEventTarget(), 0, &ref) == noErr {
+                hotKeys.append(ref)
+            } else {
+                failedKeys.append(k.text)
+            }
         }
     }
 
-    /// The shortcut works everywhere except in ignored apps, and in Finder while ⌥⌘V would move files there.
+    /// The shortcuts work everywhere except in ignored apps, and pasting not in Finder while ⌥⌘V would move files there.
     func refreshHotKeys() {
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        if front.map(Prefs.ignored.contains) == true || finderWants(front) { unregisterHotKeys() } else { registerHotKeys() }
+        if front.map(Prefs.ignored.contains) == true { unregisterHotKeys() } else { registerHotKeys(paste: !finderWants(front)) }
     }
 
     /// Finder's own Move Item Here: files were copied last, and the shortcut is still ⌥⌘V.
@@ -245,6 +261,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         heldPolls = 3  // no preview while the keys of this press are still down
         shelf.expire()
         guard let app = NSWorkspace.shared.frontmostApplication, let bid = app.bundleIdentifier else { return }
+        if bid == Bundle.main.bundleIdentifier {  // pressed on the shelf itself
+            guard !shelf.next.shots.isEmpty else { return }
+            popup.show(PopupContent(title: "\(plural(shelf.next.shots.count)) ready", detail: "Click into your chat first, then press it there.",
+                                    keys: Prefs.pasteKey.text), at: .pointer, seconds: 5)
+            return
+        }
         if !asked, finderWants(bid) { return }  // files were copied a moment ago: not a paste for us
         guard !shelf.next.shots.isEmpty else {
             showNoShots(at: .typing(app))
@@ -362,7 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let (next, again) = shelf.next
         let into = lastOtherApp?.localizedName.map { " into \($0)" } ?? ""
         if next.isEmpty {
-            let none = NSMenuItem(title: "No shots yet", action: nil, keyEquivalent: "")
+            let none = NSMenuItem(title: shelf.shots.isEmpty ? "No shots yet" : "Nothing picked", action: nil, keyEquivalent: "")
             none.isEnabled = false
             menu.addItem(none)
         } else {
@@ -371,7 +393,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let k = Prefs.pasteKey
             if k.key.count == 1 { paste.keyEquivalent = k.key.lowercased(); paste.keyEquivalentModifierMask = k.flags }
         }
-        if !shelf.shots.isEmpty { add(menu, "Clear Shelf (\(plural(shelf.shots.count)))", #selector(clearShelf)) }
+        let open = add(menu, "Show Shelf" + (shelf.shots.isEmpty ? "" : " (\(shelf.shots.count))"), #selector(showShelf))
+        if let k = Prefs.shelfKey, k.key.count == 1 { open.keyEquivalent = k.key.lowercased(); open.keyEquivalentModifierMask = k.flags }
         if !failedKeys.isEmpty {
             let w = NSMenuItem(title: "⚠︎ \(failedKeys.joined(separator: ", ")) taken by another app", action: nil, keyEquivalent: "")
             w.isEnabled = false
@@ -394,8 +417,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func pasteFromMenu() {
+        // From the shelf or Settings, NinjaClipy itself is in front.
+        if NSApp.isActive { lastOtherApp?.activate(options: [.activateIgnoringOtherApps]) }
         // The menu took focus from the target app; give it a moment to come back first.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.pasteBatch(asked: true) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (NSApp.isActive ? 0.5 : 0.2)) { self.pasteBatch(asked: true) }
     }
 
     @objc func checkForUpdates() { updates.check() }
@@ -408,6 +433,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { NSSound.beep() }
     }
 
-    @objc func clearShelf() { shelf.clear(); showCount() }
+    @objc func showShelf() { shelf.expire(); shelfWindow.show(self) }
+
+    func toggleShelf() { if shelfWindow.isOpen, NSApp.isActive { shelfWindow.close() } else { showShelf() } }
 }
 

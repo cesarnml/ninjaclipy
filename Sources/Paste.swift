@@ -11,6 +11,7 @@ struct KeyCombo: Codable, Equatable {
     let key: String    // as written on the key
 
     static let paste = KeyCombo(code: UInt32(kVK_ANSI_V), mods: UInt32(optionKey | cmdKey), key: "V")
+    static let shelf = KeyCombo(code: UInt32(kVK_ANSI_V), mods: UInt32(controlKey | optionKey | cmdKey), key: "V")
 
     static let signs: [(flag: NSEvent.ModifierFlags, carbon: Int, sign: String)] = [
         (.control, controlKey, "⌃"), (.option, optionKey, "⌥"), (.shift, shiftKey, "⇧"), (.command, cmdKey, "⌘"),

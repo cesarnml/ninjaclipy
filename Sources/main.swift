@@ -50,7 +50,7 @@ func selfTest() -> Int32 {
 
     s.add(img(5), now: t0.addingTimeInterval(4))
     let five = s.batch[0]
-    s.drop(five.id)
+    s.drop([five.id])
     check(s.batch.isEmpty && !FileManager.default.fileExists(atPath: s.url(five).path), "dropping deletes the shot")
     check(s.add(img(5), now: t0.addingTimeInterval(5)) != nil, "a dropped image can be copied again")
 
@@ -59,7 +59,7 @@ func selfTest() -> Int32 {
     s = Shelf(dir: dir)
     check(s.shots.count == 7 && s.batch.count == 1, "shelf survives a relaunch")
     check(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("stray.png").path), "removes stray files")
-    check(s.lastBatch.count == 2, "remembers the last batch across a relaunch")
+    check(!s.pasted && s.bundle.count == 1, "remembers the bundle across a relaunch")
 
     s.expire(now: t0.addingTimeInterval(shotLifetime + 2.5))
     check(s.shots.count == 4, "expires shots after 24 hours")
@@ -95,7 +95,34 @@ func selfTest() -> Int32 {
     try? FileManager.default.createDirectory(at: dir3, withIntermediateDirectories: true)
     try? Data(old.utf8).write(to: dir3.appendingPathComponent("shelf.json"))
     try? img(9).write(to: dir3.appendingPathComponent("9-A.png"))
-    check(Shelf(dir: dir3).shots.first?.file == "9-A.png", "reads a shelf written by 0.4")
+    check(Shelf(dir: dir3).shots.first?.file == "9-A.png" && Shelf(dir: dir3).bundle == ["9-A"], "reads a shelf written by 0.4")
+
+    // Picking on the shelf
+    let k = Shelf(dir: dir.appendingPathComponent("five"))
+    for i in 1...4 { k.add(img(UInt8(i)), now: day.addingTimeInterval(Double(i))) }
+    let all = k.shots.map(\.id)
+    k.toggle(all[1])
+    check(k.next.shots.map(\.id) == [all[0], all[2], all[3]], "clicking a shot in the bundle takes it out")
+    _ = k.takeBatch(for: "a")
+    check(k.isRepeat(in: "a") && k.batch.isEmpty, "a shot left out doesn't turn up in the next paste")
+    k.add(img(5), now: day.addingTimeInterval(5))
+    check(k.next.shots.count == 1, "the next copy starts a new bundle")
+    k.toggle(all[2]); k.toggle(all[0])
+    check(k.next.shots.map(\.id) == [all[0], all[2], k.shots[4].id], "old shots join it, still oldest first")
+    check(!k.isRepeat(in: "a"), "a picked bundle is no repeat")
+    k.add(img(6), now: day.addingTimeInterval(6))
+    check(k.next.shots.count == 4, "a new copy joins a picked bundle")
+    check(Shelf(dir: dir.appendingPathComponent("five")).bundle.count == 4, "picks survive a relaunch")
+    _ = k.takeBatch(for: "a")
+    k.toggle(all[1]); k.toggle(all[1])
+    check(k.isRepeat(in: "a"), "clicking a shot in and out again leaves a pasted bundle pasted")
+    let sent = k.bundle
+    k.add(img(7), now: day.addingTimeInterval(7))
+    k.giveBack([sent[3]])
+    check(Set(k.bundle) == [sent[3], k.shots[6].id], "a shot copied during an interrupted paste stays in")
+    k.pick([])
+    check(k.next.shots.isEmpty && !k.isRepeat(in: "a"), "nothing picked, nothing pasted")
+    check([ShelfFilter.all, .unused, .pastedInto("a"), .takenIn("x")].map { f in k.shots.filter(f.keeps).count } == [7, 3, 4, 0], "filters the shelf")
 
     // Clipboard put back as it was
     let pb = NSPasteboard(name: .init("ninjaclipy-test-\(UUID().uuidString)"))
@@ -154,20 +181,23 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
         w.appearance = NSAppearance(named: CommandLine.arguments.contains("--dark") ? .darkAqua : .aqua)
         w.contentView = v
         w.orderFrontRegardless()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        RunLoop.main.run(until: Date().addingTimeInterval(1))
         guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
         v.cacheDisplay(in: v.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1] + "/" + name))
     }
     func popup(_ c: PopupContent, _ name: String) {
-        let v = NSHostingView(rootView: PopupView(c: c, close: {}, act: {}, drag: { _, _ in }))
+        let v = NSHostingView(rootView: PopupView(c: c, close: {}, act: {}, open: { _ in }, drag: { _, _ in }))
         draw(v, v.fittingSize, name)
     }
     draw(NSHostingView(rootView: SettingsView(model: SettingsModel(), app: d)), NSSize(width: 480, height: 600), "settings.png")
     let w = NSHostingView(rootView: d.welcome.view())
     draw(w, w.fittingSize, "welcome.png")
     draw(NSHostingView(rootView: GuideCard(close: {})), GuideCard.size, "guide.png")
-    let some = Shelf(dir: shelfDir()), urls = some.shots.suffix(3).map(some.url)
+    let sm = ShelfModel()
+    let some = Shelf(dir: shelfDir())
+    draw(NSHostingView(rootView: ShelfView(model: sm, shelf: some, changed: {}, dragged: {})), NSSize(width: 1040, height: 700), "shelf.png")
+    let urls = some.shots.suffix(3).map(some.url)
     popup(PopupContent(shots: Array(urls.suffix(1)), title: "3 shots ready", keys: "⌥⌘V", after: "to paste"), "popup-new.png")
     popup(PopupContent(shots: urls, title: "3 shots ready", keys: "⌥⌘V", after: "to paste into Claude"), "popup-bundle.png")
     popup(PopupContent(title: "These 3 shots are already in Claude", detail: "We stopped a duplicate paste.", keys: "⌥⌘V", after: "to paste them again"), "popup-again.png")

@@ -46,10 +46,12 @@ final class Popup {
     private var generation = 0  // a fade-out from an older popup must not hide a newer one
     private var dragging = false
 
-    func show(_ c: PopupContent, at spot: Spot, seconds: Double, action: (() -> Void)? = nil, onDragged: (() -> Void)? = nil) {
+    func show(_ c: PopupContent, at spot: Spot, seconds: Double, action: (() -> Void)? = nil,
+              onOpen: ((URL) -> Void)? = nil, onDragged: (() -> Void)? = nil) {
         hideWork?.cancel()
         let view = PopupView(c: c, close: { [weak self] in self?.hideNow() },
                              act: { [weak self] in self?.hideNow(); action?() },
+                             open: { [weak self] u in self?.hideNow(); onOpen?(u) },
                              drag: { [weak self] on, taken in
                                  self?.dragging = on
                                  if taken { self?.hideNow(); onDragged?() }
@@ -58,13 +60,43 @@ final class Popup {
         let size = host.fittingSize
         let p = panel ?? makePanel()
         panel = p
-        p.contentView = host
-        p.setFrame(frame(size, spot), display: true)
         generation += 1
         dragging = false
-        p.alphaValue = 1
-        p.orderFrontRegardless()
+        place(host, size, at: frame(size, spot), in: p)
         scheduleHide(after: seconds)
+    }
+
+    /// One popup moving, not two flickering: it glides over from where the last one was while the contents cross over.
+    /// Quick enough never to wait for.
+    private func place(_ host: NSView, _ size: NSSize, at to: NSRect, in p: NSPanel) {
+        let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let glide = p.isVisible && !calm && NSScreen.screens.contains { $0.frame.intersects(p.frame) && $0.frame.intersects(to) }
+        let box = p.contentView ?? NSView()
+        let old = box.subviews
+        if !glide {
+            old.forEach { $0.removeFromSuperview() }
+            p.alphaValue = calm ? 1 : 0
+            p.setFrame(to, display: false)
+        }
+        // Held to the top-left corner, so the ninja leads and nothing stretches on the way.
+        host.frame = NSRect(x: 0, y: box.bounds.height - size.height, width: size.width, height: size.height)
+        host.autoresizingMask = [.maxXMargin, .minYMargin]
+        host.alphaValue = glide ? 0 : 1
+        box.addSubview(host)
+        p.orderFrontRegardless()
+        let gen = generation
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = glide ? 0.15 : calm ? 0 : 0.08
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            p.animator().alphaValue = 1
+            guard glide else { return }
+            p.animator().setFrame(to, display: true)
+            host.animator().alphaValue = 1
+            old.forEach { $0.animator().alphaValue = 0 }
+        }, completionHandler: {
+            old.forEach { $0.removeFromSuperview() }
+            if self.generation == gen { p.invalidateShadow() }  // it follows the ninja's outline
+        })
     }
 
     private func frame(_ size: NSSize, _ spot: Spot) -> NSRect {
@@ -117,7 +149,7 @@ final class Popup {
         guard let p = panel else { return }
         let gen = generation
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.2
+            ctx.duration = 0.12
             p.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             if self?.generation == gen { p.orderOut(nil) }
@@ -170,15 +202,25 @@ struct PopupView: View {
     let c: PopupContent
     let close: () -> Void
     let act: () -> Void
+    let open: (URL) -> Void
     let drag: (_ on: Bool, _ taken: Bool) -> Void
 
     private var width: CGFloat { c.shots.count == 1 ? 260 : 340 }
 
+    /// The ninja looks over the top edge, so you know whose popup it is.
     var body: some View {
+        VStack(alignment: .leading, spacing: -4) {
+            if let ninja = NSImage(named: "NinjaPeek") {
+                Image(nsImage: ninja).padding(.leading, 12).accessibilityLabel("NinjaClipy")
+            }
+            card
+        }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             if !c.shots.isEmpty { pictures }
             HStack(alignment: .top, spacing: 10) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 30, height: 30)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(c.title).font(.system(size: 14, weight: .semibold))
                     if let d = c.detail { Text(d).font(.system(size: 12)).foregroundStyle(.secondary) }
@@ -208,7 +250,9 @@ struct PopupView: View {
             ForEach(shown, id: \.self) { u in
                 Image(nsImage: NSImage(contentsOf: u) ?? NSImage()).resizable().scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: 5))
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(DragShots(urls: c.bundle, clicked: { open(u) }, changed: drag))
+                    .accessibilityAddTraits(.isButton).accessibilityLabel("Open on the shelf").accessibilityAction { open(u) }
             }
             if c.shots.count > shown.count {
                 Text("+\(c.shots.count - shown.count)").font(.headline).foregroundStyle(.secondary).frame(maxWidth: .infinity)
@@ -216,8 +260,7 @@ struct PopupView: View {
         }
         .frame(height: c.shots.count == 1 ? 140 : 64)
         .frame(maxWidth: .infinity)
-        .overlay(DragShots(urls: c.bundle, changed: drag))
-        .help(c.bundle.count > 1 ? "Drag to drop all \(c.bundle.count) somewhere" : "Drag to drop it somewhere")
+        .help(c.bundle.count > 1 ? "Click to see it bigger, or drag all \(c.bundle.count) somewhere" : "Click to see it bigger, or drag it somewhere")
     }
 }
 
@@ -226,19 +269,24 @@ struct PopupView: View {
 /// Drags image files out like Finder does, several at once.
 struct DragShots: NSViewRepresentable {
     let urls: [URL]
+    let clicked: () -> Void
     let changed: (_ on: Bool, _ taken: Bool) -> Void
     func makeNSView(context: Context) -> DragShotsView { DragShotsView() }
-    func updateNSView(_ v: DragShotsView, context: Context) { v.urls = urls; v.changed = changed }
+    func updateNSView(_ v: DragShotsView, context: Context) { v.urls = urls; v.clicked = clicked; v.changed = changed }
 }
 
 final class DragShotsView: NSView, NSDraggingSource {
     var urls: [URL] = []
+    var clicked: (() -> Void)?
     var changed: ((Bool, Bool) -> Void)?
     private var down: NSPoint?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { down = event.locationInWindow }
-    override func mouseUp(with event: NSEvent) { down = nil }
+    override func mouseUp(with event: NSEvent) {
+        if down != nil { clicked?() }  // a drag would have cleared it
+        down = nil
+    }
 
     override func mouseDragged(with event: NSEvent) {
         guard let d = down, hypot(event.locationInWindow.x - d.x, event.locationInWindow.y - d.y) > 4 else { return }

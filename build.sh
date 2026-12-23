@@ -32,7 +32,7 @@ lipo -create build/NinjaClipy-arm64 build/NinjaClipy-x86_64 -output "$APP/Conten
 rm build/NinjaClipy-arm64 build/NinjaClipy-x86_64
 
 cp Info.plist "$APP/Contents/Info.plist"
-cp assets/MenuBarIconTemplate.png assets/MenuBarIconTemplate@2x.png "$APP/Contents/Resources/"
+cp assets/MenuBarIconTemplate.png assets/MenuBarIconTemplate@2x.png assets/NinjaPeek.png assets/NinjaPeek@2x.png "$APP/Contents/Resources/"
 # App icon: Icon Composer file -> Assets.car + AppIcon.icns (macOS masks and shades it itself).
 xcrun actool --compile "$APP/Contents/Resources" --platform macosx --minimum-deployment-target "$MIN" \
   --app-icon AppIcon --output-partial-info-plist /dev/null assets/AppIcon.icon >/dev/null

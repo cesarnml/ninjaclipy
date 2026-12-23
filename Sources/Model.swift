@@ -50,6 +50,23 @@ enum Prefs {
         get { d.data(forKey: "pasteKey").flatMap { try? JSONDecoder().decode(KeyCombo.self, from: $0) } ?? .paste }
         set { d.set(try? JSONEncoder().encode(newValue), forKey: "pasteKey") }
     }
+    /// "light", "dark", or "" to follow the Mac.
+    static var look: String {
+        get { d.string(forKey: "look") ?? "" }
+        set { d.set(newValue, forKey: "look") }
+    }
+    /// For every window and popup of ours.
+    static func applyLook() {
+        NSApp.appearance = look == "dark" ? NSAppearance(named: .darkAqua) : look == "light" ? NSAppearance(named: .aqua) : nil
+    }
+    /// Opens the shelf. nil: no shortcut.
+    static var shelfKey: KeyCombo? {
+        get {
+            guard let data = d.data(forKey: "shelfKey") else { return .shelf }
+            return try? JSONDecoder().decode(KeyCombo.self, from: data)
+        }
+        set { d.set(newValue.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: "shelfKey") }
+    }
     /// Held on their own, these show the bundle. Empty: never.
     static var peekKeys: NSEvent.ModifierFlags {
         get { (d.object(forKey: "peekKeys") as? Int).map { NSEvent.ModifierFlags(rawValue: UInt($0)) } ?? [.option, .command] }
@@ -119,12 +136,21 @@ func shotName(_ date: Date, taken: Set<String>) -> String {
 final class Shelf {
     let dir: URL
     private(set) var shots: [Shot] = []        // oldest first
-    private(set) var lastBatch: [String] = []  // ids of the batch pasted last, for pasting it again
+    /// Ids of what the shortcut pastes next: the shots copied since the last paste, or whatever was picked on the shelf.
+    private(set) var bundle: [String] = []
+    /// It has been pasted. It can be pasted again, but the next copy starts a new one.
+    private(set) var pasted = false
+    private var lastPasted: Set<String> = []   // what the last paste held
     private(set) var lastApp: String?          // where it went
     private var lastData: Data?                // skips the same image copied twice in a row
     private let fm = FileManager.default
 
-    private struct Index: Codable { var shots: [Shot]; var lastBatch: [String]; var lastApp: String? }
+    private struct Index: Codable {
+        var shots: [Shot]
+        var bundle: [String]?, pasted: Bool?
+        var lastBatch: [String]?  // before 0.7, when the bundle was every shot not pasted yet
+        var lastApp: String?
+    }
     private var indexURL: URL { dir.appendingPathComponent("shelf.json") }
 
     init(dir: URL) {
@@ -134,13 +160,17 @@ final class Shelf {
     }
 
     func url(_ s: Shot) -> URL { dir.appendingPathComponent(s.file) }
-    var batch: [Shot] { shots.filter { $0.pastedAt == nil } }
+    /// The bundle, unless it has been pasted already.
+    var batch: [Shot] { pasted ? [] : next.shots }
     var totalBytes: Int { shots.reduce(0) { $0 + $1.bytes } }
 
     private func load() {
         if let d = try? Data(contentsOf: indexURL), let idx = try? JSONDecoder().decode(Index.self, from: d) {
             shots = idx.shots.filter { fm.fileExists(atPath: url($0).path) }
-            lastBatch = idx.lastBatch
+            let fresh = shots.filter { $0.pastedAt == nil }.map(\.id)
+            bundle = idx.bundle ?? (fresh.isEmpty ? idx.lastBatch ?? [] : fresh)
+            pasted = idx.pasted ?? fresh.isEmpty
+            lastPasted = pasted ? Set(bundle) : []
             lastApp = idx.lastApp
         }
         // A file the index doesn't know about is left over from a crash: remove it.
@@ -148,18 +178,18 @@ final class Shelf {
         for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".png") && !known.contains(f) {
             try? fm.removeItem(at: dir.appendingPathComponent(f))
         }
-        pruneLastBatch()
+        pruneBundle()
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(Index(shots: shots, lastBatch: lastBatch, lastApp: lastApp)) {
+        if let d = try? JSONEncoder().encode(Index(shots: shots, bundle: bundle, pasted: pasted, lastApp: lastApp)) {
             try? d.write(to: indexURL, options: .atomic)
         }
     }
 
-    private func pruneLastBatch() {
+    private func pruneBundle() {
         let ids = Set(shots.map(\.id))
-        lastBatch = lastBatch.filter(ids.contains)
+        bundle = bundle.filter(ids.contains)
     }
 
     @discardableResult
@@ -170,6 +200,8 @@ final class Shelf {
         do { try png.write(to: url(shot), options: .atomic) } catch { return nil }
         lastData = png
         shots.append(shot)
+        if pasted { bundle = []; pasted = false }
+        bundle.append(id)
         var drop: [String] = []
         var count = shots.count, total = totalBytes
         for s in shots where count > 1 && (count > maxShots || total > maxShelfBytes) {
@@ -192,12 +224,13 @@ final class Shelf {
         let set = Set(ids)
         for s in shots where set.contains(s.id) { try? fm.removeItem(at: url(s)) }
         shots.removeAll { set.contains($0.id) }
-        pruneLastBatch()
+        pruneBundle()
         save()
     }
 
-    func drop(_ id: String) {
-        remove([id])
+    /// Deleted by hand.
+    func drop(_ ids: [String]) {
+        remove(ids)
         lastData = nil  // copying the same picture again should bring it back
     }
 
@@ -206,14 +239,24 @@ final class Shelf {
     /// Something other than an image was copied: copying the last image again is deliberate.
     func forgetLast() { lastData = nil }
 
-    /// What the shortcut would paste now, oldest first: the fresh batch, or the last one again.
+    /// What the shortcut would paste now, oldest first, and whether it has been pasted before.
     var next: (shots: [Shot], again: Bool) {
-        let fresh = batch
-        return fresh.isEmpty ? (lastBatch.compactMap { id in shots.first { $0.id == id } }, true) : (fresh, false)
+        let ids = Set(bundle)
+        return (shots.filter { ids.contains($0.id) }, pasted)
     }
 
+    /// Picked by hand: a bundle of its own, unless it's back to exactly what was just pasted.
+    func pick(_ ids: [String]) {
+        bundle = ids
+        pasted = !ids.isEmpty && Set(ids) == lastPasted
+        lastData = nil  // copying a shot that was left out should bring it in
+        save()
+    }
+
+    func toggle(_ id: String) { pick(bundle.contains(id) ? bundle.filter { $0 != id } : bundle + [id]) }
+
     /// Pasting it again where it just went is a slip far more often than a wish.
-    func isRepeat(in app: String?) -> Bool { batch.isEmpty && !next.shots.isEmpty && app != nil && app == lastApp }
+    func isRepeat(in app: String?) -> Bool { pasted && !next.shots.isEmpty && app != nil && app == lastApp }
 
     /// The paste didn't go through after all: trying again isn't a repeat.
     func forgetWhere() { lastApp = nil; save() }
@@ -224,20 +267,21 @@ final class Shelf {
             shots[i].pastedAt = nil
             if let app = lastApp { shots[i].usedIn?.removeAll { $0 == app } }
         }
-        lastBatch.removeAll(where: ids.contains)
+        bundle = pasted ? ids : ids + bundle.filter { !ids.contains($0) }  // plus anything copied meanwhile
+        pasted = false
+        lastPasted = []
         save()
     }
 
-    /// Takes what `next` says, marking a fresh batch pasted.
+    /// Takes what `next` says, marking it pasted.
     func takeBatch(for app: String? = nil, now: Date = Date()) -> (shots: [Shot], again: Bool) {
         let (out, again) = next
         guard !out.isEmpty else { return (out, again) }
-        if !again {
-            let ids = Set(out.map(\.id))
-            for i in shots.indices where ids.contains(shots[i].id) { shots[i].pastedAt = now }
-            lastBatch = out.map(\.id)
-            lastData = nil  // after a paste, copying the same picture again starts a new batch
-        }
+        let ids = Set(out.map(\.id))
+        for i in shots.indices where ids.contains(shots[i].id) { shots[i].pastedAt = now }
+        pasted = true
+        lastPasted = ids
+        if !again { lastData = nil }  // after a paste, copying the same picture again starts a new bundle
         lastApp = app
         if let app {
             for s in out {

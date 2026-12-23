@@ -47,7 +47,8 @@ struct SettingsView: View {
                 }
             }
             Section("NinjaClipy shortcuts") {
-                KeyRecorder(title: "Paste bundle", combo: bind({ Prefs.pasteKey }, { Prefs.pasteKey = $0 }), app: app)
+                KeyRecorder(title: "Paste bundle", combo: bind({ Prefs.pasteKey }, { if let k = $0 { Prefs.pasteKey = k } }), app: app)
+                KeyRecorder(title: "Open shelf", combo: bind({ Prefs.shelfKey }, { Prefs.shelfKey = $0 }), clearable: true, app: app)
                 LabeledContent {
                     HStack(spacing: 10) {
                         ForEach(KeyCombo.signs.reversed(), id: \.sign) { s in
@@ -83,6 +84,11 @@ struct SettingsView: View {
                 }.fixedSize()
             } header: { Text("Off in these apps") }
             Section("General") {
+                Picker("Appearance", selection: bind({ Prefs.look }, { Prefs.look = $0; Prefs.applyLook() })) {
+                    Text("Same as my Mac").tag("")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
                 Toggle("Open at login", isOn: bind({ SMAppService.mainApp.status == .enabled }, { app?.setLogin($0) }))
                 Toggle("Check for updates daily", isOn: bind({ app?.updates.automatic ?? false }, { app?.updates.automatic = $0 }))
             }
@@ -101,17 +107,25 @@ struct SettingsView: View {
 /// Click, then press the new shortcut. Esc leaves it as it was.
 struct KeyRecorder: View {
     let title: String
-    @Binding var combo: KeyCombo
+    @Binding var combo: KeyCombo?
+    var clearable = false
     weak var app: AppDelegate?
     @State private var monitor: Any?
     @State private var problem: String?
 
     var body: some View {
         LabeledContent {
-            Button(action: { monitor == nil ? start() : stop() }) {
-                if monitor == nil { KeyCaps(keys: combo.text) } else { Text("Press new keys…").foregroundStyle(.secondary) }
+            HStack(spacing: 8) {
+                if clearable, combo != nil, monitor == nil {
+                    Button { combo = nil; app?.refreshHotKeys() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+                        .buttonStyle(.plain).help("No shortcut").accessibilityLabel("Remove shortcut")
+                }
+                Button(action: { monitor == nil ? start() : stop() }) {
+                    if monitor != nil { Text("Press new keys…").foregroundStyle(.secondary) }
+                    else if let combo { KeyCaps(keys: combo.text) } else { Text("Set…") }
+                }
+                .buttonStyle(.plain).help("Click to change")
             }
-            .buttonStyle(.plain).help("Click to change")
         } label: {
             Text(title)
             if let problem { Text(problem).foregroundStyle(.orange) }
@@ -133,10 +147,11 @@ struct KeyRecorder: View {
         if e.keyCode == 53, flags.isEmpty { stop(); return }  // Esc
         guard let new = KeyCombo(code: e.keyCode, flags: flags) else { problem = "Use ⌘ or ⌃ plus one more, like ⌥ or ⇧."; return }
         if new.usedByMac { problem = "macOS already uses \(new.text)."; return }
+        if new != combo, new == Prefs.pasteKey || new == Prefs.shelfKey { problem = "NinjaClipy already uses \(new.text)."; return }
         let old = combo
         combo = new
         stop()
-        if app?.failedKeys.isEmpty == false {
+        if app?.failedKeys.contains(new.text) == true {
             problem = "Another app already uses \(new.text)."
             combo = old
             app?.refreshHotKeys()
@@ -211,7 +226,7 @@ struct WelcomeView: View {
                     }
                 }
                 step(3, "Let NinjaClipy press Paste for you") {
-                    Text("macOS calls this controlling your Mac. NinjaClipy uses it to paste when you press the keys, and to find the text box you're in.")
+                    Text("macOS will warn that this lets an app control your Mac. NinjaClipy only pastes when you press the keys and finds the text box you're in. It doesn't record your screen, your sound or what you type, and never will.")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if ok { Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
                     else { Button("Show Me Where", action: allow).buttonStyle(.borderedProminent).tint(ninjaRed) }
