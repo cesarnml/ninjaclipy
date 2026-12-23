@@ -36,6 +36,8 @@ cp assets/MenuBarIconTemplate.png assets/MenuBarIconTemplate@2x.png assets/Ninja
 # App icon: Icon Composer file -> Assets.car + AppIcon.icns (macOS masks and shades it itself).
 xcrun actool --compile "$APP/Contents/Resources" --platform macosx --minimum-deployment-target "$MIN" \
   --app-icon AppIcon --output-partial-info-plist /dev/null assets/AppIcon.icon >/dev/null
+# Run twice at once, actool can make nothing and still say it's fine.
+[ -s "$APP/Contents/Resources/AppIcon.icns" ] && [ -s "$APP/Contents/Resources/Assets.car" ] || { echo "build: no app icon; try again" >&2; exit 1; }
 FW="$APP/Contents/Frameworks/Sparkle.framework"
 ditto "$SPARKLE/Sparkle.framework" "$FW"
 rm -rf "$FW/XPCServices" "$FW/Versions/B/XPCServices"  # only sandboxed apps need these
