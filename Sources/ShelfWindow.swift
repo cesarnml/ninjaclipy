@@ -221,8 +221,8 @@ struct ShelfView: View {
             if shelf.shots.isEmpty {
                 let mac = MacKeys.current()
                 VStack(alignment: .leading, spacing: 8) {
-                    if let k = mac.selection { HStack { KeyCaps(keys: k, tint: keyGreen); Text("copies a selection").foregroundStyle(.secondary) } }
                     if let k = mac.screen { HStack { KeyCaps(keys: k, tint: keyGreen); Text("copies the whole screen").foregroundStyle(.secondary) } }
+                    if let k = mac.selection { HStack { KeyCaps(keys: k, tint: keyGreen); Text("copies a selection").foregroundStyle(.secondary) } }
                     if mac.selection == nil, mac.screen == nil { Button("Turn on the shortcuts…") { MacKeys.openSettings() } }
                 }
             }

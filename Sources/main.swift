@@ -161,6 +161,14 @@ func selfTest() -> Int32 {
     check(mid.midX == 500 && mid.minY > 80 && mid.minY < 120, "bottom center: in the middle, just above the Dock")
     check(Stage.moved(NSRect(x: 5000, y: 0, width: 1200, height: 500), to: scr) == NSRect(x: 0, y: 150, width: 1000, height: 500), "a window follows you to another screen, and fits it")
 
+    // Setup turns its own pages
+    func turn(_ w: CGFloat, _ h: CGFloat, _ was: SetupPage = .plus) -> SetupPage { SetupPage.now(sheet: CGSize(width: w, height: h), was: was, partly: false) }
+    check(turn(540, 338) == .thisOne && turn(540, 915) == .locks && turn(459, 341) == .wrongDoor, "tells System Settings' dialogs apart")
+    check(SetupPage.now(sheet: nil, was: .thisOne, partly: false) == .plus && SetupPage.now(sheet: nil, was: .wrongDoor, partly: false) == .remove, "out of the wrong door, then back")
+    check(SetupPage.now(sheet: nil, was: .plus, partly: true) == .remove && turn(540, 338, .remove) == .thisOne && turn(540, 338, .flip) == .flip, "allowed for some apps: take it off the list first")
+    let small = NSSize(width: 100, height: 80)
+    check(Stage.fitted(NSRect(x: 900, y: -50, width: 300, height: 20), atLeast: small, in: scr) == NSRect(x: 700, y: 0, width: 300, height: 80), "a remembered window stays on screen and never too small")
+
     // Looking through shots
     let abcd = ["a", "b", "c", "d"]
     check(step(abcd, from: "d", by: 1) == "a" && step(abcd, from: "a", by: -1) == "d" && step([], from: "a", by: 1) == nil, "arrows go round")
@@ -250,14 +258,21 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
         let v = NSHostingView(rootView: PopupView(c: c, flip: Flipper(c.shots.map(\.path), at: c.shots.isEmpty ? nil : c.shots[c.start].path), close: {}, act: {}, open: { _ in }, toggle: { _ in }, drag: { _, _ in }))
         draw(v, v.fittingSize, name)
     }
-    let w = NSHostingView(rootView: d.welcome.view())
-    draw(w, w.fittingSize, "welcome.png")
-    draw(NSHostingView(rootView: GuideCard(close: {})), GuideCard.size, "guide.png")
+    for (p, n) in [(WelcomeModel.Page.ask, "ask"), (.shot, "shot"), (.done, "done")] {
+        d.welcome.model.page = p
+        draw(NSHostingView(rootView: d.welcome.view()), WelcomeView.size, "welcome-\(n).png")
+    }
+    for p in SetupPage.allCases {
+        let g = GuideModel()
+        g.page = p
+        draw(NSHostingView(rootView: GuideCard(model: g, close: {})), GuideCard.size, "guide-\(p.rawValue).png")
+        draw(NSHostingView(rootView: SetupPicture(page: p)), SetupPicture.size, "setup-\(p.rawValue).png")
+    }
     let sm = ShelfModel()
     let some = Shelf(dir: shelfDir())
     for t in Tab.allCases {
         sm.tab = t
-        for (n, size) in [("", NSSize(width: 1040, height: 720)), ("-small", NSSize(width: 640, height: 480))] {
+        for (n, size) in [("", MainWindow.size), ("-big", NSSize(width: 1700, height: 1050)), ("-tiny", NSSize(width: 1024, height: 640))] {
             draw(NSHostingView(rootView: MainView(model: sm, shelf: some, app: d)), size, "\(t)\(n).png")
         }
     }
@@ -270,8 +285,16 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
         Prefs.d.setVolatileDomain(["popupSize": s], forName: UserDefaults.argumentDomain)
         popup(PopupContent(shots: urls, start: min(1, urls.count - 1), prunable: true, keys: "⌥⌘V"), "popup-\(s).png")
     }
+    d.shelf = some
+    d.statusItem = NSStatusBar.system.statusItem(withLength: 0)
+    for (awake, name) in [(true, "awake"), (false, "asleep")] {
+        d.awake = awake
+        let m = NSMenu()
+        d.fill(m)
+        print(name + ": " + m.items.map { $0.isSeparatorItem ? "———" : $0.title }.joined(separator: " | "))
+    }
     popup(PopupContent(title: "These 3 shots are already in Claude", detail: "We stopped a duplicate paste.", keys: "⌥⌘V", after: "to paste them again"), "popup-again.png")
-    popup(PopupContent(title: "3 shots ready", detail: "Allow NinjaClipy once and next time it pastes for you.", keys: "⌘V", after: "to paste", action: "Show Me Where"), "popup-allow.png")
+    popup(PopupContent(title: "I'm not allowed in Notes yet", detail: "macOS only lets me into the apps you picked.", action: "Let Me In"), "popup-allow.png")
     exit(0)
 }
 

@@ -50,28 +50,38 @@ struct KeyTab: View {
 }
 
 /// A titled group of settings.
-struct Card<C: View>: View {
+struct Card<C: View, T: View>: View {
     let title: String
     let symbol: String
     let tint: Color
     var icon: NSImage?   // an app's own, in place of the symbol
     @ViewBuilder let content: C
+    @ViewBuilder let trailing: T   // across from the title
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 if let icon { Image(nsImage: icon).resizable().frame(width: 32, height: 32).padding(-2) } else {
                     Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 28, height: 28).background(RoundedRectangle(cornerRadius: 8).fill(tint))
                 }
                 Text(title).font(.system(size: 15, weight: .bold, design: .rounded)).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                trailing
             }
+            .frame(height: 28)
             content
         }
         .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14).fill(Look.card))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Look.edge))
+    }
+}
+
+extension Card where T == EmptyView {
+    init(title: String, symbol: String, tint: Color, icon: NSImage? = nil, @ViewBuilder content: () -> C) {
+        self.init(title: title, symbol: symbol, tint: tint, icon: icon, content: content, trailing: { EmptyView() })
     }
 }
 

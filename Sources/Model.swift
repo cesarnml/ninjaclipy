@@ -49,6 +49,21 @@ enum Prefs {
         get { d.bool(forKey: "onboarded") }
         set { d.set(newValue, forKey: "onboarded") }
     }
+    /// The setup window has been closed since it came to be about the permission alone.
+    static var setupSeen: Bool {
+        get { d.bool(forKey: "setupSeen") }
+        set { d.set(newValue, forKey: "setupSeen") }
+    }
+    /// Apps macOS let it into one by one.
+    static var letIn: Set<String> {
+        get { Set(d.stringArray(forKey: "letIn") ?? []) }
+        set { d.set(newValue.sorted(), forKey: "letIn") }
+    }
+    /// It could paste at some point, so losing that is news.
+    static var wasAllowed: Bool {
+        get { d.bool(forKey: "wasAllowed") }
+        set { d.set(newValue, forKey: "wasAllowed") }
+    }
     static var pasteKey: KeyCombo {
         get { d.data(forKey: "pasteKey").flatMap { try? JSONDecoder().decode(KeyCombo.self, from: $0) } ?? .paste }
         set { d.set(try? JSONEncoder().encode(newValue), forKey: "pasteKey") }

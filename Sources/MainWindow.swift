@@ -11,6 +11,17 @@ enum Stage {
         return NSRect(x: v.midX - s.width / 2, y: v.midY - s.height / 2, width: s.width, height: s.height)
     }
 
+    /// Pure: a remembered frame, no smaller than it may be and inside the screen.
+    static func fitted(_ f: NSRect, atLeast m: NSSize, in v: NSRect) -> NSRect {
+        let s = NSSize(width: max(m.width, min(f.width, v.width)), height: max(m.height, min(f.height, v.height)))
+        return NSRect(x: max(v.minX, min(f.minX, v.maxX - s.width)), y: max(v.minY, min(f.minY, v.maxY - s.height)), width: s.width, height: s.height)
+    }
+
+    /// The one you're on.
+    static var screen: NSScreen {
+        NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
+    }
+
     private static func open(_ w: NSWindow) -> Bool { (w.isVisible || w.isMiniaturized) && w.styleMask.contains(.titled) }
 
     static func present(_ w: NSWindow) {
@@ -71,7 +82,7 @@ struct MainView: View {
         }
         .background(Look.ground)
         .ignoresSafeArea()
-        .frame(minWidth: 640, minHeight: 480)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// Runs up under the window's own buttons.
@@ -93,11 +104,16 @@ struct MainView: View {
 
 /// One window for everything, so there's one icon in the Dock and in ⌘Tab.
 final class MainWindow: NSObject, NSWindowDelegate {
-    private static let frameName = "Main"
+    /// The best size for Settings is also the smallest there is, so nothing can be cut off. It fits a 13-inch Air with the Dock showing.
+    static let size = NSSize(width: 1040, height: 700)
+    /// On a screen smaller than that, all of the screen.
+    private static var least: NSSize { let v = Stage.screen.visibleFrame.size; return NSSize(width: min(size.width, v.width), height: min(size.height, v.height)) }
     private var window: NSWindow?
     private var monitor: Any?
     private weak var app: AppDelegate?
     let model = ShelfModel()
+
+    private static func frameName(_ s: NSScreen) -> String { "Main \(Int(s.frame.width))x\(Int(s.frame.height))" }
 
     /// The shelf is what you're looking at.
     var showsShelf: Bool { NSApp.isActive && window?.isKeyWindow == true && window?.isOnActiveSpace == true && model.tab == .shelf }
@@ -108,16 +124,22 @@ final class MainWindow: NSObject, NSWindowDelegate {
         model.tab = tab
         model.refresh()
         if window == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: model, shelf: app.shelf, app: app)))
+            let host = NSHostingController(rootView: MainView(model: model, shelf: app.shelf, app: app))
+            host.sizingOptions = []  // the size is ours to say, below
+            let w = NSWindow(contentViewController: host)
             w.title = "NinjaClipy"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
             w.isReleasedWhenClosed = false
             w.delegate = self
-            w.setContentSize(NSSize(width: 1040, height: 720))
+            w.setContentSize(Self.least)
+            w.minSize = Self.least  // the title bar is part of it
             w.center()
-            w.setFrameUsingName(Self.frameName)
+            // As you left it on this screen. A big monitor and the laptop each have their own.
+            if w.setFrameUsingName(Self.frameName(Stage.screen)) {
+                w.setFrame(Stage.fitted(w.frame, atLeast: Self.least, in: Stage.screen.visibleFrame), display: false)
+            } else { w.setFrame(Stage.moved(w.frame, to: Stage.screen.visibleFrame), display: false) }
             window = w
         }
         guard let window else { return }
@@ -159,10 +181,13 @@ final class MainWindow: NSObject, NSWindowDelegate {
         return true
     }
 
+    /// Its own minimum isn't always asked, by window managers for one.
+    func windowWillResize(_ w: NSWindow, to s: NSSize) -> NSSize { NSSize(width: max(s.width, Self.least.width), height: max(s.height, Self.least.height)) }
+
     func windowWillClose(_ n: Notification) {
         monitor.map(NSEvent.removeMonitor)
         monitor = nil
-        window?.saveFrame(usingName: Self.frameName)
+        if let w = window, !w.styleMask.contains(.fullScreen), let s = w.screen { w.saveFrame(usingName: Self.frameName(s)) }
         let w = window
         window = nil  // built afresh next time, so nothing in it runs while it's closed
         model.confirming = false
@@ -180,11 +205,7 @@ struct AboutView: View {
     private var version: String { info?["CFBundleShortVersionString"] as? String ?? "" }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 56) { ninja(300); words }.frame(minWidth: 800)
-            HStack(spacing: 28) { ninja(190); words }
-        }
-        .padding(32)
+        HStack(spacing: 56) { ninja(300); words }.padding(32)
     }
 
     private func ninja(_ h: CGFloat) -> some View {

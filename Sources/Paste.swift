@@ -76,15 +76,34 @@ func postCmdV() {
 
 /// macOS's permission to press Paste. From 27.3 it can cover the whole Mac or chosen apps only.
 enum PastePermission {
+    /// Dev check: "none", "some" or "all" in a file stands in for macOS's answer, to try setup without touching the real one.
+    private static var pretend: String? {
+        ProcessInfo.processInfo.environment["NINJACLIPY_PERMISSION"].flatMap { try? String(contentsOfFile: $0, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
     static var forEverything: Bool {
+        if let p = pretend { return p == "all" }
         if #available(macOS 27.3, *) { return check([kAXTrustedCheckTargetAllApplications as String], ask: false) }
         return AXIsProcessTrusted()
     }
 
-    /// Allowed for the whole Mac or for at least one app: set up, as far as you're concerned.
-    static var any: Bool { AXIsProcessTrusted() }
+    /// In the list at all. macOS can say so even when no app has been chosen yet.
+    static var any: Bool { pretend.map { $0 != "none" } ?? AXIsProcessTrusted() }
+
+    /// It can paste: everywhere, or in at least one app that's here.
+    static var ready: Bool {
+        if let p = pretend { return p != "none" }
+        guard any else { return false }
+        if forEverything { return true }
+        // Apps it was let into before count while they're closed too.
+        if Prompt.readable.union(Prefs.letIn).contains(where: covers) { return true }
+        guard let one = NSWorkspace.shared.runningApplications.first(where: { $0.activationPolicy == .regular && $0.bundleIdentifier.map(covers) == true })?.bundleIdentifier else { return false }
+        Prefs.letIn.insert(one)
+        return true
+    }
 
     static func covers(_ app: String) -> Bool {
+        if let p = pretend { return p == "all" || (p == "some" && app == "com.anthropic.claudefordesktop") }
         if #available(macOS 27.3, *) { return forEverything || check([app], ask: false) }
         return AXIsProcessTrusted()
     }
@@ -316,6 +335,8 @@ struct ClipboardCopy {
 enum MacKeys {
     /// nil where the shortcut is switched off.
     static func current() -> (selection: String?, screen: String?) {
+        // For pictures in the docs: what a new Mac has, not this one.
+        if ProcessInfo.processInfo.environment["NINJACLIPY_STOCK"] != nil { return ("⌃⇧⌘4", "⌃⇧⌘3") }
         CFPreferencesAppSynchronize("com.apple.symbolichotkeys" as CFString)
         let all = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString) as? [String: Any]
         func keys(_ id: String, _ fallback: String) -> String? {

@@ -25,34 +25,39 @@ struct SettingsView: View {
         bind(get) { set($0); app?.showSample() }
     }
 
+    /// Laid out for the window at its smallest, which shows all of it. In a larger one it stays this size, in the middle.
+    static let width: CGFloat = 992
+
     var body: some View {
         let _ = model.tick
-        GeometryReader { geo in ScrollView {
-            VStack(spacing: 16) {
-                if !PastePermission.any { permission }
-                if geo.size.width >= 860 {
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 16) { macKeys; shortcuts; if Raycast.installed { raycast } }
-                        VStack(spacing: 16) { popups; general; offIn }
-                    }
-                } else {
-                    VStack(spacing: 16) { macKeys; shortcuts; popups; general; offIn; if Raycast.installed { raycast } }
-                }
-            }
-            .padding(24).frame(maxWidth: 1080).frame(maxWidth: .infinity)
-        } }
+        ViewThatFits(in: .vertical) {
+            cards
+            ScrollView { cards.padding(.vertical, 16) }  // only on a screen too small for the window
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .toggleStyle(CoralSwitch())
         .onReceive(everySecond) { _ in model.refresh() }
     }
 
+    private var cards: some View {
+        VStack(spacing: 16) {
+            Grid(horizontalSpacing: 16, verticalSpacing: 16) {  // cards beside each other are as tall as each other
+                GridRow { shortcuts; popups }
+                GridRow { if Raycast.installed { raycast } else { Color.clear.gridCellUnsizedAxes(.vertical) }; general }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if PastePermission.ready { macKeys } else { permission }
+        }
+        .frame(width: Self.width)
+    }
+
     private var permission: some View {
         HStack(spacing: 14) {
-            Image(systemName: "exclamationmark.triangle.fill").font(.title2)
-            Text("macOS needs your OK before NinjaClipy can paste").font(.headline)
+            Text("He's asleep until macOS lets him paste.").font(.system(size: 15, weight: .bold, design: .rounded))
             Spacer()
-            Button("Set Up…") { app?.guide.start() }.controlSize(.large)
+            Button("Finish Setup") { app?.welcome.show() }.controlSize(.large)
         }
-        .foregroundStyle(.white).padding(18)
+        .foregroundStyle(.white).padding(.horizontal, 18).frame(height: 60)
         .background(RoundedRectangle(cornerRadius: 14).fill(Look.header))
     }
 
@@ -78,16 +83,21 @@ struct SettingsView: View {
             .buttonStyle(.plain).help(on ? "Click to leave it out" : "Click to use it").accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// The Mac's own app and its own shortcuts, so it wears its own icon.
+    /// The Mac's own app and its own shortcuts, so it wears its own icon. Nothing here is ours to change, so it's small and last.
     private var macKeys: some View {
-        Card(title: "Screenshot", symbol: "camera.viewfinder", tint: Color(red: 0.13, green: 0.55, blue: 0.33), icon: MacKeys.icon) {
-            let mac = MacKeys.current()
-            macKey("Copy selection", mac.selection)
+        let mac = MacKeys.current()
+        return HStack(spacing: 12) {
+            if let i = MacKeys.icon { Image(nsImage: i).resizable().frame(width: 32, height: 32).padding(-2) }
+            Text("Screenshot").font(.system(size: 15, weight: .bold, design: .rounded))
+            Spacer(minLength: 12)
             macKey("Copy whole screen", mac.screen)
-            Row(title: "", note: MacKeys.canChoose ? "Change these in System Settings." : "Change these in System Settings, under Screenshots.") {
-                Button("Change…") { MacKeys.openSettings() }
-            }
+            macKey("Copy selection", mac.selection).padding(.leading, 18)
+            Button("Change…") { MacKeys.openSettings() }.padding(.leading, 18)
+                .help(MacKeys.canChoose ? "Opens System Settings" : "Opens System Settings. Choose Screenshots in the list.")
         }
+        .padding(.horizontal, 18).frame(height: 60)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Look.card))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Look.edge))
     }
 
     private var popups: some View {
@@ -127,24 +137,25 @@ struct SettingsView: View {
             Row(title: "Check for updates daily") {
                 Toggle("Check for updates daily", isOn: bind({ app?.updates.automatic ?? false }, { app?.updates.automatic = $0 }))
             }
+            offIn
         }
     }
 
+    /// One menu, whatever is in it, so the card never grows.
     private var offIn: some View {
-        Card(title: "Off in these apps", symbol: "moon.fill", tint: Color(red: 0.55, green: 0.32, blue: 0.7)) {
-            ForEach(Prefs.ignored.sorted(), id: \.self) { bid in
-                Row(title: appName(bid)) { Button("Remove") { Prefs.ignored.remove(bid); app?.refreshHotKeys(); model.refresh() } }
-            }
-            Menu("Add an app") {
-                ForEach(NSWorkspace.shared.runningApplications.filter {
-                    $0.activationPolicy == .regular && $0.bundleIdentifier != nil && $0.bundleIdentifier != Bundle.main.bundleIdentifier
-                        && !Prefs.ignored.contains($0.bundleIdentifier!)
-                }, id: \.processIdentifier) { a in
-                    Button(a.localizedName ?? a.bundleIdentifier!) {
-                        Prefs.ignored.insert(a.bundleIdentifier!); app?.refreshHotKeys(); model.refresh()
-                    }
+        let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.bundleIdentifier != Bundle.main.bundleIdentifier }.compactMap(\.bundleIdentifier)
+        let all = Set(running).union(Prefs.ignored).sorted { appName($0).localizedCompare(appName($1)) == .orderedAscending }
+        let off = Prefs.ignored.sorted()
+        return Row(title: "Off in these apps") {
+            Menu(off.isEmpty ? "None" : off.count == 1 ? appName(off[0]) : "\(off.count) apps") {
+                ForEach(all, id: \.self) { bid in
+                    Toggle(appName(bid), isOn: bind({ Prefs.ignored.contains(bid) }, { on in
+                        if on { Prefs.ignored.insert(bid) } else { Prefs.ignored.remove(bid) }
+                        app?.refreshHotKeys()
+                    })).toggleStyle(.button)
                 }
-            }.fixedSize()
+            }
+            .fixedSize()
         }
     }
 
@@ -164,10 +175,10 @@ struct SettingsView: View {
                     }
                 }
             }
-            Row(title: "", note: "Raycast doesn't tell us what it has, so a command gets its check the first time you run it there.") {
-                Button(missing.count == Command.allCases.count ? "Add All" : "Add the Rest") { add(missing) }
-                    .opacity(missing.count > 1 ? 1 : 0).disabled(missing.count < 2).accessibilityHidden(missing.count < 2)
-            }
+            Text("Each gets its check the first time you use it there.").font(.callout).foregroundStyle(.secondary)
+        } trailing: {
+            Button("Add All") { add(missing) }.buttonStyle(.borderedProminent).tint(Look.coral)
+                .opacity(missing.count > 1 ? 1 : 0).disabled(missing.count < 2).accessibilityHidden(missing.count < 2)
         }
     }
 
@@ -179,7 +190,8 @@ struct SettingsView: View {
     }
 
     private func macKey(_ title: String, _ keys: String?) -> some View {
-        Row(title: title) {
+        HStack(spacing: 8) {
+            Text(title)
             if let keys { KeyCaps(keys: keys, tint: keyGreen) } else { Text("Off").foregroundStyle(.orange) }
         }
     }
@@ -279,108 +291,5 @@ struct KeyRecorder: View {
         monitor = nil
         Self.cancel = nil
         app?.refreshHotKeys()
-    }
-}
-
-// MARK: - Welcome
-
-struct WelcomeView: View {
-    @ObservedObject var model: SettingsModel
-    let allow: () -> Void
-    let done: (_ login: Bool) -> Void
-    @State var login: Bool
-
-    var body: some View {
-        let _ = model.tick
-        let ok = PastePermission.any
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 14) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 56, height: 56)
-                Text("Take a few screenshots,\npaste them all at once").font(.title2.bold())
-            }
-            VStack(alignment: .leading, spacing: 16) {
-                step(1, "Copy screenshots") {
-                    let mac = MacKeys.current()
-                    HStack(spacing: 8) {
-                        if let k = mac.selection { KeyCaps(keys: k, tint: keyGreen); Text("selection").foregroundStyle(.secondary) }
-                        if let k = mac.screen { KeyCaps(keys: k, tint: keyGreen).padding(.leading, 8); Text("whole screen").foregroundStyle(.secondary) }
-                        if mac.selection == nil && mac.screen == nil { Button("Turn on the shortcuts…") { MacKeys.openSettings() } }
-                    }
-                }
-                step(2, "Paste them together") {
-                    HStack(spacing: 8) {
-                        KeyCaps(keys: Prefs.pasteKey.text)
-                        Text("in Claude, Codex, a Finder folder…").foregroundStyle(.secondary)
-                    }
-                }
-                step(3, "Let NinjaClipy press Paste for you") {
-                    Text("macOS will warn that this lets an app control your Mac. NinjaClipy pastes when you press the keys, finds the text box you're in and which screenshots it already has, and opens the Screenshots page in System Settings. It doesn't record your screen, your sound or what you type, and never will.")
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    if ok { Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                    else { Button("Show Me Where", action: allow).buttonStyle(.borderedProminent).tint(Look.coral) }
-                }
-            }
-            Text("Screenshots stay on this Mac and are deleted after 24 hours.").font(.callout).foregroundStyle(.secondary)
-            HStack {
-                Toggle("Open NinjaClipy at login", isOn: $login)
-                Spacer()
-                Button(ok ? "Done" : "Not Now") { done(login) }.keyboardShortcut(ok ? .defaultAction : .cancelAction)
-            }
-        }
-        .padding(24)
-        .frame(width: 480)
-    }
-
-    private func step<C: View>(_ n: Int, _ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text("\(n)").font(.callout.bold()).foregroundStyle(.white).frame(width: 24, height: 24).background(Circle().fill(Look.coral))
-            VStack(alignment: .leading, spacing: 7) {
-                Text(title).font(.headline)
-                content()
-            }
-        }
-    }
-}
-
-/// Shown on first launch, and from the menu until pasting is allowed.
-final class Welcome: NSObject, NSWindowDelegate {
-    private var window: NSWindow?
-    private var timer: Timer?
-    private let model = SettingsModel()
-    weak var app: AppDelegate?
-
-    func view() -> WelcomeView {
-        WelcomeView(model: model, allow: { [weak self] in self?.app?.guide.start() }, done: { [weak self] login in
-            if login != (SMAppService.mainApp.status == .enabled) { self?.app?.setLogin(login) }
-            self?.window?.close()
-        }, login: !Prefs.onboarded || SMAppService.mainApp.status == .enabled)
-    }
-
-    func show() {
-        if window == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: view()))
-            w.title = "Welcome to NinjaClipy"
-            w.styleMask = [.titled, .closable]
-            w.isReleasedWhenClosed = false
-            w.delegate = self
-            w.center()
-            window = w
-        }
-        model.refresh()
-        window.map(Stage.present)
-        if timer == nil {
-            let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.model.refresh() }
-            RunLoop.main.add(t, forMode: .common)
-            timer = t
-        }
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        timer?.invalidate()
-        timer = nil
-        // While you're being shown where to click, that card has to stay up.
-        Stage.closed(window, hide: app?.guide.running != true)
-        window = nil  // built afresh next time, so the login box shows how things are
-        Prefs.onboarded = true
     }
 }
