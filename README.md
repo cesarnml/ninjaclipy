@@ -12,11 +12,13 @@ NinjaClipy lets you copy all four first. Then press **Option + Command + V** and
 
 ## How it works
 
-1. **Copy screenshots as you go.** Each one shows up in the corner of your screen, and the menu bar keeps count.
+1. **Copy screenshots as you go.** Each one pops up beside your pointer, and the menu bar keeps count.
 2. **Press Option + Command + V** in Claude, ChatGPT, Codex, or wherever you're typing. They all go in.
 3. **That's it.** There's nothing to clean up. Shots delete themselves after 24 hours.
 
-Not sure what you're about to paste? Hold **Option + Command** for a moment and NinjaClipy shows you.
+Not sure what you're about to paste? Hold **Option + Command** for a moment and NinjaClipy shows you. You can drag the shots from there too.
+
+Both shortcuts can be changed in Settings.
 
 Want to keep them? Open a folder in Finder and press the same keys.
 
@@ -35,13 +37,16 @@ It's early days. If something feels off, [tell me](https://github.com/cesarnml/n
 ## Questions
 
 **Why does macOS warn me about it?**
-To paste for you, NinjaClipy needs a permission macOS describes as controlling your Mac. Window managers and clipboard apps ask for the same one. NinjaClipy uses it to press Paste, right after you press the shortcut. It opens the right page and shows you where to click, and you can take the permission back any time.
+To paste for you, NinjaClipy needs a permission macOS describes as controlling your Mac. Window managers and clipboard apps ask for the same one. NinjaClipy uses it to press Paste, right after you press the shortcut, and to find the text box you're in so its popups show up there. It opens the right page and shows you where to click, and you can take the permission back any time.
 
 **Can I use it without that?**
 Yes. Option + Command + V gets the batch ready, then you press Command + V yourself.
 
 **Which screenshots does it pick up?**
-The ones you copy: Control + Shift + Command + 4 on a Mac with standard settings, or NinjaClipy's own Option + Command + 4. Screenshots saved as files are left alone.
+The ones you copy. On a Mac with standard settings that's Control + Shift + Command + 4 for a selection and Control + Shift + Command + 3 for the whole screen; Settings shows yours. Screenshots saved as files are left alone.
+
+**Does it work with Antigravity?**
+Yes. Antigravity keeps only the first picture of a paste, so NinjaClipy pastes them one after another. You still press the keys once.
 
 **Does it change my normal copy and paste?**
 No. Command + V pastes what you last copied, same as always.
@@ -61,10 +66,10 @@ Quit it from the menu bar and drag it to the Trash.
 ./build.sh install     # builds, signs, copies to ~/Applications
 ```
 
-One Swift file, `Sources/main.swift`. The first build downloads [Sparkle](https://sparkle-project.org) (updates) into `build/`. Builds are signed with your Developer ID, if you have one, so permissions survive rebuilds.
+Plain Swift, in `Sources/`. The first build downloads [Sparkle](https://sparkle-project.org) (updates) into `build/`. Builds are signed with your Developer ID, if you have one, so permissions survive rebuilds.
 
 - Self-test: `build/NinjaClipy.app/Contents/MacOS/NinjaClipy --selftest`
-- Draw the windows to PNGs: `--render-ui <folder>`, `--render-welcome <file>`
+- Draw the windows to PNGs: `--render-ui <folder> [--dark]`
 - Try it with a separate shelf: `open -n --env NINJACLIPY_SHELF=/some/folder build/NinjaClipy.app`
 - Release (maintainer): bump both versions in `Info.plist`, commit, push, then `./release.sh [--beta] "What changed"`. `./release.sh --promote` turns a beta into the latest release.
 

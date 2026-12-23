@@ -1,6 +1,21 @@
-# NinjaClipy handoff (2026-12-23, 0.5.0)
+# NinjaClipy handoff (2026-12-23, 0.6.0)
 
-Pick up from here in a fresh session. Read this, then `README.md` and `Sources/main.swift` (one file).
+Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
+
+## What changed in 0.6.0
+- **No screenshot keys of our own.** `⌥⌘3`/`⌥⌘4` and the Screen Recording permission are gone: they duplicated macOS's. NinjaClipy keeps whatever image is copied, by any shortcut. Settings and Welcome show the Mac's own copy shortcuts, read only.
+- **Antigravity** (2.43.0) attaches only the first file of a paste (its handler does `items.find(file)`), so apps in `oneAtATime` get one paste per shot, 0.45 s apart. If it's interrupted, the shots that didn't go in are ready again.
+- **Popups** (`Popup`) replace the toasts: above the text box in use (Accessibility; Electron apps answer only while `AXManualAccessibility` is on, so it's switched on for the question and off again), else by the pointer, else mid-window. A setting puts them bottom right. `sharingType = .none` keeps them out of screenshots, so they can't be screenshotted for a bug report either. The ✕ closes; it no longer deletes. Pictures can be dragged out, the whole bundle at once.
+- The bundle shows on every switch to an agent until it's pasted (0.5 showed it once).
+- **The paste shortcut and the peek keys can be changed.** The paste shortcut needs two modifiers.
+- Shots record the app they came from (`app`) and where they were pasted (`usedIn`), for the shelf's filters.
+- The DMG window matches the landing page: `assets/dmg/make-background.sh` draws it from the site's own art, `settings.py` lays it out (`dmgbuild`).
+
+## Decided with the user (2026-12-23)
+- One active bundle. After a paste it can be pasted again anywhere; the next copy starts a new one.
+- Next: a **shelf window**. Large pictures, newest first; clicking picks what the next `⌥⌘V` pastes, saved as you click; stays open until closed. Filters: taken in, pasted into, not used yet. Delete one or all (replaces Clear Shelf). Clicking a popup's picture opens it. Its own shortcut. No text search for now.
+- Works in every app; designed and tested for agents and Finder.
+- Later, small: an About item.
 
 ## What changed in 0.5.0
 - **`⌥⌘V` pastes in one press.** The batch goes through the clipboard as file URLs, NinjaClipy presses `⌘V`, and 2 s later the previous clipboard goes back (skipped if something else was copied meanwhile, or if it was over 100 MB). `⌘V` is never changed. Without permission the batch stays on the clipboard and a toast says to press `⌘V`.
