@@ -1,8 +1,15 @@
-# NinjaClipy handoff (2026-12-24, 0.8.0)
+# NinjaClipy handoff (2026-12-24, 0.9.0)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
+## What changed in 0.9.0
+- **The pen** (`Pen.swift`): P or the pen button in the zoom. Red with a thin white edge, freehand only. Lines are kept with the shot (`Shot.drawing`, in parts of the picture's size) and drawn over the untouched picture on screen. `Shelf.draw` makes the flattened copy ("… drawn.png") once the pen has rested for a moment; `finishDrawings` makes it at once for a paste or on quitting.
+- Drawing puts a shot in the next paste. If it had been pasted, the copy gets a new name ("… drawn 2.png"), so smart paste sees a different picture.
+- ⌘Z undoes back to how each shot was when the zoom opened, a Clear included, then takes back older lines one at a time.
+- Two builds at once can leave an app without its icon (`actool`), so `build.sh` checks. Don't build while `release.sh` is building.
+
 ## What changed in 0.8.0
+Never released on its own: a slow connection stopped it twice, so it went out as part of 0.9.0.
 - **One window, three tabs** (`MainWindow.swift`): Shelf, Settings, About. `Stage` opens it on the desktop and screen you're on, over full-screen apps too, and makes NinjaClipy a regular app (Dock, ⌘Tab, menu bar) only while a window is open. The window is built afresh each time, so nothing in it runs while it's closed.
 - **The look** (`Look.swift`): the landing page's red with white keys for tabs, the ninja's navy as the dark ground. The strong red is for the header, the ninja, popup borders and deleting; whatever is picked or on is `Look.coral`, since red read as a warning.
 - **Popup:** just the picture, with the ninja, the keys and the ✕ straddling its top edge. A check mark leaves a shot out of the paste (it stays in that popup and on the shelf). Three sizes, three places (bottom center by default), an off switch. It stays while the peek keys are held. Esc and the arrow keys are its own only while the pointer has moved onto it: global hotkeys taken for that moment, so Esc in an agent still stops the agent. Clicking ✕ has the ninja throw a shot at it; closing by itself or by Esc doesn't.
@@ -14,7 +21,6 @@ Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`
 - **No popup on switching to an agent** any more: holding the peek keys replaced it.
 - **Links:** `ninjaclipy://shelf`, `settings`, `clear` (asks first, since any web page can open a link), and `paste`, accepted only when the sender is a known launcher (`Launcher`, from the Apple event's sender pid). Settings hands them to Raycast through its quicklink import page, whose address differs between Raycast 1 and 2 (taken from raycast/ray-so). Raycast 2 takes only its own icons, and doesn't say which commands it has: one counts as added once it has been run from there.
 - Supported apps, desktop only: Claude Code (first among equals), Claude, ChatGPT/Codex, Antigravity. No terminals.
-- Next, 0.9.0: a freehand pen in the zoom (red with a thin white edge, ⌘Z, "Clear drawing", original kept, a drawn-on shot goes back in the bundle).
 - Naming: Cesar is thinking of "Ninja Snippy" for 1.0. Not decided; nobody has checked whether it's free.
 
 ## What changed in 0.7.0

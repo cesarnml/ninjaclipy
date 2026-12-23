@@ -68,6 +68,8 @@ kbd { display: inline-grid; place-items: center; width: 46px; height: 46px; bord
 .peek { background: var(--navy); }
 .peek .wrap { display: grid; grid-template-columns: 1fr 1.5fr; gap: 32px 56px; align-items: center; padding-block: clamp(56px, 8vw, 96px); }
 .peek h2 { font-size: clamp(30px, 3.6vw, 44px); }
+.peek .flip { grid-template-columns: 1.5fr 1fr; padding-top: 0; }
+.peek .flip div { order: 1; }
 .peek p { margin-top: 16px; }
 .peek img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 24px 60px rgba(8, 9, 30, .5); }
 .more { font-weight: 700; }
@@ -90,7 +92,8 @@ footer p { max-width: 48ch; }
 
 @media (max-width: 960px) { .notes { gap: 36px 24px; } .toast { padding: 0 12px 0 10px; gap: 8px; font-size: 16px; } .toast kbd { width: 34px; height: 34px; } }
 @media (max-width: 760px) {
-  .pitch, .pair, .notes, .gone .wrap, .peek .wrap { grid-template-columns: 1fr; }
+  .pitch, .pair, .notes, .gone .wrap, .peek .wrap, .peek .flip { grid-template-columns: 1fr; }
+  .peek .flip div { order: 0; }
   nav { font-size: 16px; } nav, nav div { gap: 16px; } nav a { white-space: nowrap; }
   .stage { padding-top: calc(var(--kh) * .95); }
   .ninja { height: calc(var(--kh) * 1.08); right: 0; }

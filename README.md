@@ -55,6 +55,9 @@ Not in Claude, Claude Code, ChatGPT, Codex or Antigravity on your desktop. When 
 **Can I choose which shots to paste?**
 Yes. Press Control + Option + Command + S, or choose Show Shelf from the menu bar icon, to see everything you copied in the last 24 hours. Click the ones you want, or draw a rectangle around them, then press Option + Command + V in your chat. Point at one and press Space to see it large. You can also drag them out, or delete them.
 
+**Can I circle something?**
+Yes. Open a shot large, press P and draw on it. There's nothing to save, Command + Z takes back a line, and the untouched picture stays underneath. If you'd already sent that shot, the drawn one goes in with your next paste.
+
 **Can I change the popups?**
 Yes. Settings has their size and where they show up: bottom center, bottom right or near your cursor. You can also turn them off, and then you only see one when you ask for it or a paste needs you.
 
