@@ -16,6 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/rhd-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
+<script defer src="/ask.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
@@ -29,7 +30,7 @@
   </nav>
   <header class="dhead">
     <h1>How to use NinjaClipy</h1>
-    <p>Copy screenshots as you go, press three keys, and they’re all in your chat. That’s most of it. Here’s the rest.</p>
+    <p>Copy screenshots as you go, press one shortcut, and they’re all with your agent. That’s most of it. Here’s the rest.</p>
   </header>
 </div>
 <main class="docs"><div class="wrap">
@@ -39,9 +40,12 @@
 <h2>Get started</h2>
 <ol>
 <li><a href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download NinjaClipy</a>, open it, and drag the ninja to Applications.</li>
-<li>Open it. It lives in your menu bar, and a short welcome window shows your keys.</li>
-<li>Click Show Me Where and allow it to paste for you. macOS asks for this once. <a href="#privacy">Here’s what it’s used for.</a></li>
+<li>Open it. He asks for one permission, and shows you every button on the way.</li>
 </ol>
+<p>Until you allow it, he’s asleep: nothing is kept, and the shortcuts do nothing.</p>
+<ol class="steps docsteps"><li><img src="/setup/ask.webp" width="920" height="1080" alt="NinjaClipy asking for your OK to paste" loading="lazy"><h3>He asks once</h3><p>Open NinjaClipy and click Show Me Where.</p></li><li><img src="/setup/plus.webp" width="576" height="392" alt="The plus button under the list, with NinjaClipy in its menu" loading="lazy"><h3>Click +, then NinjaClipy</h3><p>He stands beside System Settings and shows you each button.</p></li><li><img src="/setup/thisOne.webp" width="576" height="392" alt="Two buttons, with Override System Protections circled" loading="lazy"><h3>This one, on the left</h3><p>Not the blue one. That’s for adding apps one by one.</p></li><li><img src="/setup/locks.webp" width="576" height="392" alt="Five open red locks and an Allow button" loading="lazy"><h3>Click until it looks like this</h3><p>Five OKs, then Allow, then your finger or password.</p></li><li><img src="/setup/shot.webp" width="920" height="1080" alt="NinjaClipy asking for a first screenshot" loading="lazy"><h3>Take a screenshot</h3><p>He shows up. You’re done.</p></li></ol>
+<p class="fine">Before macOS 27.3 it’s a single switch.</p>
+<p>Clicked the blue Choose Apps button? He’ll notice and show you the way back. If you’d rather allow only certain apps, that works too: he pastes in those and nowhere else.</p>
 <p>Prefer Homebrew?</p>
 <pre><code>brew install --cask cesarnml/ninjaclipy/ninjaclipy</code></pre>
 </section>
@@ -49,8 +53,8 @@
 <h2>Copy screenshots</h2>
 <p>Use your Mac’s own shortcuts, the ones that copy instead of saving a file. On a Mac with standard settings:</p>
 <table><tbody>
-<tr><td><kbd>⌃</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>4</kbd></td><td>Copies a selection</td></tr>
 <tr><td><kbd>⌃</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>3</kbd></td><td>Copies the whole screen</td></tr>
+<tr><td><kbd>⌃</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>4</kbd></td><td>Copies a selection</td></tr>
 </tbody></table>
 <p>Settings shows the ones your Mac uses, and Change takes you to the right page in System Settings to swap them. Any other app that copies a picture works too. Screenshots saved as files are left alone.</p>
 <p>Each copy joins the bundle for your next paste. The menu bar shows how many are in it.</p>
@@ -67,10 +71,9 @@
 <li>You pasted your latest one with <kbd>⌘</kbd><kbd>V</kbd>: it leaves that one out. Press again to add it anyway.</li>
 </ul>
 <h3>Where it works</h3>
-<p>Anywhere you can paste a file. These desktop apps also tell NinjaClipy what’s attached, so it can skip doubles:</p>
-<ul><li>Claude Code</li><li>Claude</li><li>ChatGPT and Codex</li><li>Antigravity, which takes one picture per paste. NinjaClipy pastes them one after another, and you still press once.</li></ul>
-<p>Other apps don’t say. If you paste the same bundle into one of them twice, NinjaClipy stops you once, and pastes if you press again.</p>
-<h3>Keep them as files</h3>
+<p>Made for the Claude, ChatGPT and Antigravity apps. That includes Claude Code and Codex. He can see what’s attached there, so you never send doubles. Antigravity takes one picture per paste, so he pastes them one after another. You still press once.</p>
+<p>It also pastes anywhere else you can paste a file. Other apps don’t say what’s attached, so if you paste the same bundle into one twice, he stops you once and pastes if you press again.</p>
+<h3>Keep the shots</h3>
 <p>Open a folder in Finder and press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd> to save the bundle there. If you copied files a moment ago, Finder keeps its own use for those keys, which is moving them.</p>
 </section>
 <section id="popup">
@@ -88,7 +91,7 @@
 <section id="shelf">
 <h2>The shelf</h2>
 <p>Press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>S</kbd>, or choose Show Shelf in the menu bar, to see every shot from the last 24 hours. The ones with a check mark are your next paste.</p>
-<div class="fig"><img src="/docs/shelf.webp" width="2080" height="1440" alt="The shelf with five screenshots, three of them picked" loading="lazy"></div>
+<div class="fig"><img src="/docs/shelf.webp" width="2080" height="1400" alt="The shelf with five screenshots, three of them picked" loading="lazy"></div>
 <table><tbody>
 <tr><td>Click</td><td>Picks a shot, or unpicks it</td></tr>
 <tr><td><kbd>⇧</kbd> click</td><td>Picks everything from the last one you clicked to this one</td></tr>
@@ -120,17 +123,18 @@
 </section>
 <section id="settings">
 <h2>Settings</h2>
-<div class="fig"><img src="/docs/settings.webp" width="2080" height="1440" alt="The Settings tab" loading="lazy"></div>
+<div class="fig"><img src="/docs/settings.webp" width="2080" height="1400" alt="The Settings tab" loading="lazy"></div>
+<p>The window opens at its smallest, with every setting in view. Make it as big as you like for the shelf: it remembers, separately for each screen size.</p>
 <ul>
 <li><strong>Shortcuts:</strong> click one and press the new keys. If they shake, they weren’t set: another app or macOS has them, and your old ones still work. The keys you hold to see the bundle can be changed too.</li>
 <li><strong>Popups:</strong> small, medium or large, at the bottom center, bottom right or near your cursor. Turn them off and you only see one when you ask for it or a paste needs you.</li>
 <li><strong>Appearance:</strong> light, dark, or the same as your Mac.</li>
-<li><strong>Off in these apps:</strong> NinjaClipy’s shortcuts step aside in the apps you add.</li>
+<li><strong>Off in these apps:</strong> NinjaClipy’s shortcuts step aside in the apps you tick.</li>
 </ul>
 </section>
 <section id="raycast">
 <h2>Raycast and other launchers</h2>
-<p>If you have Raycast, Settings has four commands to add: NinjaClipy Paste, NinjaClipy Shelf, NinjaClipy Settings and Clear NinjaClipy Shelf. Raycast doesn’t tell us which ones you have, so each gets its check mark the first time you run it.</p>
+<p>If you have Raycast, Settings has four commands for it: NinjaClipy Paste, NinjaClipy Shelf, NinjaClipy Settings and Clear NinjaClipy Shelf. Add All sends them together, or add just the ones you want. Raycast doesn’t tell us which ones you have, so each gets its check mark the first time you use it there.</p>
 <p>In another launcher, open these links:</p>
 <table><tbody>
 <tr><td><code>ninjaclipy://shelf</code></td><td>Opens the shelf</td></tr>
@@ -148,14 +152,15 @@
 <li>To open the Screenshots page in System Settings when you click Change.</li>
 </ul>
 <p>It doesn’t record your screen, your sound or what you type, and never will. Your screenshots stay in NinjaClipy’s folder on your Mac until you paste them. The app goes online once a day to look for an update, and you can turn that off. <a href="https://github.com/cesarnml/ninjaclipy">The code is open</a> if you’d like to check.</p>
-<p>You can also use it without the permission: <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd> gets the bundle ready, then you press <kbd>⌘</kbd><kbd>V</kbd>.</p>
-</section>
+<p>Don’t trust us? <button class="ask" type="button" data-q="Read the source code of NinjaClipy, a Mac app: https://github.com/cesarnml/ninjaclipy
+It asks for macOS's Accessibility permission. In plain words: what does it do with that, what does it save, what does it send anywhere, and is there anything I should worry about?">Copy a question for your agent</button> and let it read the code.</p>
+<p>If macOS ever takes the permission away, he falls asleep and tells you once. Your shelf stays open to you.</p></section>
 <section id="help">
 <h2>If something’s off</h2>
 <h3>Nothing shows up when I take a screenshot</h3>
 <p>You may be saving a file. The copying shortcuts usually have <kbd>⌃</kbd> in them. Settings shows yours.</p>
 <h3>The paste shortcut does nothing</h3>
-<p>Open the menu bar icon. If it says another app has your shortcut, choose a different one in Settings. If it says Finish Setup, macOS still needs your OK.</p>
+<p>Look at the ninja in your menu bar. If he’s dimmed, he’s asleep: click him and choose Finish Setup. If the menu says another app has your shortcut, choose a different one in Settings.</p>
 <h3>Something else</h3>
 <p><a href="https://github.com/cesarnml/ninjaclipy/issues">Tell me about it.</a> To remove NinjaClipy, quit it from the menu bar and drag it to the Trash.</p>
 </section>

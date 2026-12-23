@@ -4,33 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NinjaClipy: take a few screenshots, paste them all at once</title>
-<meta name="description" content="A free Mac app for AI chats. Copy screenshots as you go, then ⌥⌘V puts the whole batch into Claude, ChatGPT, Codex or Antigravity, oldest first.">
+<meta name="description" content="A free Mac app for people who work with agents. Copy screenshots as you go, then ⌥⌘V puts the whole batch into Claude, Codex or Antigravity, oldest first.">
 <link rel="canonical" href="https://ninjaclipy.vercel.app/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#d93a2f">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ninjaclipy.vercel.app/">
 <meta property="og:title" content="NinjaClipy: take a few screenshots, paste them all at once">
-<meta property="og:description" content="One or five, same three keys. A free Mac app for AI chats.">
+<meta property="og:description" content="One screenshot or five, same shortcut. A free Mac app for people who work with agents.">
 <meta property="og:image" content="https://ninjaclipy.vercel.app/og.jpg">
 <meta property="og:image:alt" content="Three big keys, Option, Command and V, with a small ninja standing on the V">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="rhd-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 <script defer src="site.js"></script>
+<script defer src="/ask.js"></script>
 <!-- Vercel Web Analytics: cookieless page counts. -->
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 
-<!-- The three stand-in screenshots, reused all over the page. -->
+<!-- Five steps of one signup, the shots used all over the page. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="win" viewBox="0 0 160 120"><rect width="160" height="120" rx="12" fill="#fff"/><circle cx="16" cy="13" r="4" fill="#ef5a4c"/><circle cx="29" cy="13" r="4" fill="#f7b733"/><circle cx="42" cy="13" r="4" fill="#4fb34f"/></symbol>
-  <symbol id="s1" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="84" rx="6" fill="#dfe4f5"/><rect x="34" y="42" width="92" height="52" rx="6" fill="#fff"/><path d="M46 56H98M46 67H84" stroke="#b3b9d2" stroke-width="6" stroke-linecap="round"/><rect x="90" y="76" width="28" height="11" rx="5" fill="#d93a2f"/></symbol>
-  <symbol id="s2" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="84" rx="6" fill="#dfe4f5"/><path d="M28 100V80H46V100ZM58 100V64H76V100ZM88 100V72H106V100ZM118 100V40H136V100Z" fill="#2b2f63"/></symbol>
-  <symbol id="s3" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="84" rx="6" fill="#22161a"/><path d="M22 42H70M22 56H112M22 70H92M22 98H60" stroke="#8d93bd" stroke-width="6" stroke-linecap="round"/><path d="M22 84H128" stroke="#ef5a4c" stroke-width="6" stroke-linecap="round"/></symbol>
-  <symbol id="s4" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="58" height="84" rx="6" fill="#2b2f63"/><path d="M80 36H148M80 54H148M80 72H136M80 90H148" stroke="#b3b9d2" stroke-width="7" stroke-linecap="round"/></symbol>
-  <symbol id="s5" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="84" rx="6" fill="#bcd3f7"/><circle cx="116" cy="48" r="10" fill="#fff"/><path d="M10 104L52 58L84 92L108 70L150 104Q150 110 144 110H16Q10 110 10 104Z" fill="#2b2f63"/></symbol>
+  <symbol id="s1" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="78" rx="6" fill="#eef0f8"/><circle cx="80" cy="55" r="21" fill="#7b61d9"/><path d="M71 55l7 8 12-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M58 86H102" stroke="#2b2f63" stroke-width="6" stroke-linecap="round"/><path d="M66 97H94" stroke="#b3b9d2" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="112" r="2.6" fill="#2b2f63"/><circle cx="71" cy="112" r="2.6" fill="#c9cee0"/><circle cx="80" cy="112" r="2.6" fill="#c9cee0"/><circle cx="89" cy="112" r="2.6" fill="#c9cee0"/><circle cx="98" cy="112" r="2.6" fill="#c9cee0"/></symbol>
+  <symbol id="s2" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="78" rx="6" fill="#eef0f8"/><path d="M44 37H84" stroke="#2b2f63" stroke-width="6" stroke-linecap="round"/><rect x="42" y="47" width="76" height="12" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="42" y="64" width="76" height="12" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="42" y="83" width="76" height="14" rx="5" fill="#ef8a2b"/><path d="M68 90H92" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="112" r="2.6" fill="#c9cee0"/><circle cx="71" cy="112" r="2.6" fill="#2b2f63"/><circle cx="80" cy="112" r="2.6" fill="#c9cee0"/><circle cx="89" cy="112" r="2.6" fill="#c9cee0"/><circle cx="98" cy="112" r="2.6" fill="#c9cee0"/></symbol>
+  <symbol id="s3" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="78" rx="6" fill="#eef0f8"/><path d="M44 37H84" stroke="#2b2f63" stroke-width="6" stroke-linecap="round"/><rect x="42" y="47" width="76" height="12" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="42" y="64" width="76" height="12" rx="4" fill="#fff" stroke="#d93a2f" stroke-width="2"/><path d="M52 88l6-10 6 10Z" fill="#d93a2f" stroke="#d93a2f" stroke-width="2" stroke-linejoin="round" transform="translate(-10 4)"/><path d="M62 88H116M62 97H98" stroke="#ef5a4c" stroke-width="4.5" stroke-linecap="round"/><circle cx="62" cy="112" r="2.6" fill="#c9cee0"/><circle cx="71" cy="112" r="2.6" fill="#c9cee0"/><circle cx="80" cy="112" r="2.6" fill="#2b2f63"/><circle cx="89" cy="112" r="2.6" fill="#c9cee0"/><circle cx="98" cy="112" r="2.6" fill="#c9cee0"/></symbol>
+  <symbol id="s4" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="78" rx="6" fill="#eef0f8"/><path d="M56 43H104" stroke="#2b2f63" stroke-width="6" stroke-linecap="round"/><rect x="30" y="58" width="16" height="22" rx="4" fill="#fff" stroke="#7b61d9" stroke-width="2"/><rect x="51" y="58" width="16" height="22" rx="4" fill="#fff" stroke="#7b61d9" stroke-width="2"/><rect x="72" y="58" width="16" height="22" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="93" y="58" width="16" height="22" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="114" y="58" width="16" height="22" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><path d="M35 69H41M56 69H62" stroke="#2b2f63" stroke-width="5" stroke-linecap="round"/><path d="M64 93H96" stroke="#b3b9d2" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="112" r="2.6" fill="#c9cee0"/><circle cx="71" cy="112" r="2.6" fill="#c9cee0"/><circle cx="80" cy="112" r="2.6" fill="#c9cee0"/><circle cx="89" cy="112" r="2.6" fill="#2b2f63"/><circle cx="98" cy="112" r="2.6" fill="#c9cee0"/></symbol>
+  <symbol id="s5" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="78" rx="6" fill="#eef0f8"/><circle cx="80" cy="58" r="17" fill="#3da35d"/><path d="M72 58l6 7 11-13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M54 87H106" stroke="#2b2f63" stroke-width="6" stroke-linecap="round"/><path d="M34 40l6 5M126 38l-6 6M30 70h8M122 72h8M40 92l5-5" stroke="#ef8a2b" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="112" r="2.6" fill="#c9cee0"/><circle cx="71" cy="112" r="2.6" fill="#c9cee0"/><circle cx="80" cy="112" r="2.6" fill="#c9cee0"/><circle cx="89" cy="112" r="2.6" fill="#c9cee0"/><circle cx="98" cy="112" r="2.6" fill="#2b2f63"/></symbol>
   <symbol id="head" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M21.5 2C29.06 2 35 8.5 35 17C35 27 29.06 34 21.5 34C13.94 34 8 27 8 17C8 8.5 13.94 2 21.5 2ZM14.6 12.5Q21.5 11.3 28.4 12.5Q31.9 12.5 31.9 16V19.5Q31.9 23 28.4 23Q21.5 24.2 14.6 23Q11.1 23 11.1 19.5V16Q11.1 12.5 14.6 12.5ZM18.9 16.4L14 14.2V18.8Q14 21.3 16.45 21.3Q18.9 21.3 18.9 19.3ZM24.1 16.4L29 14.2V18.8Q29 21.3 26.55 21.3Q24.1 21.3 24.1 19.3Z"/><path d="M11 8.5Q6 3.5 .5 4.5L2.5 10Q6 9.5 9.2 12.5Z"/><path d="M9 12.5Q4 13 1 19.5L5 20Q6.5 17 9 16Z"/></symbol>
 </svg>
 
@@ -52,13 +53,19 @@
     <div class="pitch">
       <div>
         <h1>Take a few screenshots, paste them all at once</h1>
-        <p>Three keys put every screenshot since your last paste into Claude, ChatGPT, Codex or Antigravity, oldest first.</p>
-        <p class="get"><a class="btn" href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download for Mac</a><span>Free, for macOS 13 or later</span></p>
+        <p>One shortcut puts every screenshot since your last paste into your agent, oldest first. Made for the Claude, Codex and Antigravity apps.</p>
+        <p class="get"><a class="btn" href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download for Mac</a><span>Free, for macOS 13 or later.<br>Setup takes about a minute. <a href="#setup">See how</a></span></p>
       </div>
-      <div class="chat" role="img" aria-label="An AI chat box with three screenshots attached and the message: It breaks on the third step. Here's what I see.">
-        <div class="shots"><svg><use href="#s1"/></svg><svg><use href="#s2"/></svg><svg><use href="#s3"/></svg></div>
-        <p>It breaks on the third step. Here’s what I see.</p>
-        <span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div class="agent" role="img" aria-label="A coding agent's app. The agent says the signup page is running and asks what to change. In the message box are three screenshots of the signup and three notes: the logo is too big, make this button blue, what does this error even mean?">
+        <div class="side"><i></i><i></i><i></i><b>Signup page</b><span>Dark mode</span><span>Flaky tests</span><span>Fix the footer</span></div>
+        <div class="talk">
+          <p class="says">Your signup page is running. What should I change?</p>
+          <div class="box">
+            <div class="shots"><svg><use href="#s1"/></svg><svg><use href="#s2"/></svg><svg><use href="#s3"/></svg></div>
+            <ol><li>Logo’s too big.</li><li>Make this button blue.</li><li>What does this error even mean?</li></ol>
+            <div class="tools"><span class="plus">+</span><span class="chip">my-app</span><span class="chip">main</span><span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -66,21 +73,21 @@
 
 <main>
 <section class="how" id="how"><div class="wrap">
-  <h2>One or five, same three keys</h2>
+  <h2>One screenshot or five, same shortcut</h2>
   <p class="lead">Keep using your Mac’s own shortcuts for copying a screenshot, whole screen or selection.</p>
   <div class="pair">
     <figure>
-      <div class="chat" aria-hidden="true"><div class="shots"><svg><use href="#s1"/></svg></div><p>Can this button line up with the text?</p></div>
+      <div class="agent small" aria-hidden="true"><div class="talk"><div class="mine"><div class="shots"><svg><use href="#s2"/></svg></div><p>Can this button be blue?</p></div><p class="says">Done. It’s blue now.</p></div></div>
       <figcaption><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd><span>One screenshot</span></figcaption>
     </figure>
     <figure>
-      <div class="chat" aria-hidden="true"><div class="shots five"><svg><use href="#s4"/></svg><svg><use href="#s5"/></svg><svg><use href="#s1"/></svg><svg><use href="#s2"/></svg><svg><use href="#s3"/></svg></div><p>Here’s the whole signup, start to finish.</p></div>
+      <div class="agent small" aria-hidden="true"><div class="talk"><div class="mine"><div class="shots five"><svg><use href="#s1"/></svg><svg><use href="#s2"/></svg><svg><use href="#s3"/></svg><svg><use href="#s4"/></svg><svg><use href="#s5"/></svg></div><p>Here’s the whole signup, start to finish. My notes on each step are below.</p></div><p class="says">Got all five, in order. Starting with the logo.</p></div></div>
       <figcaption><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd><span>Five screenshots</span></figcaption>
     </figure>
   </div>
   <div class="notes">
     <div>
-      <div class="toast" aria-hidden="true"><svg><use href="#s2"/></svg><span>3 shots ready</span><em>✕</em></div>
+      <div class="toast" aria-hidden="true"><svg><use href="#s2"/></svg><span>2 of 3</span><em>✓</em></div>
       <h3>You know what you’ll paste</h3>
       <p>Each shot pops up as you copy it, with the count in the menu bar. Hold ⌥⌘ to flip through the batch, and uncheck any you don’t want.</p>
     </div>
@@ -103,7 +110,7 @@
     <p>Pick any shots from the last 24 hours and paste them together. Filter by the app you took them in, or point at one and press Space to see it large.</p>
     <p><a class="more" href="/docs">Read the docs</a></p>
   </div>
-  <img src="docs/shelf.webp" width="2080" height="1440" alt="The shelf: five screenshots, three of them picked for the next paste" loading="lazy">
+  <img src="docs/shelf.webp" width="2080" height="1400" alt="The shelf: five screenshots, three of them picked for the next paste" loading="lazy">
 </div><div class="wrap flip">
   <div>
     <h2>Circle the part you mean</h2>
@@ -118,14 +125,25 @@
     <h2>Then it disappears</h2>
     <p>Shots wait in NinjaClipy’s own folder and are deleted after 24 hours. Your Desktop and Screenshots folder are never touched.</p>
     <p>They stay on your Mac until you paste them. NinjaClipy goes online only to look for its own updates, and you can switch that off.</p>
-    <p>Want to keep some? Open a folder in Finder and press ⌥⌘V to drop the batch there.</p>
+    <p>Want to keep the shots? Press the same shortcut in a Finder folder.</p>
   </div>
+</div></section>
+
+<section class="setup" id="setup"><div class="wrap">
+  <details>
+  <summary><h2>What setup looks like</h2></summary>
+  <p>macOS says scary things about every app that can paste for you. The only thing NinjaClipy keeps is your shelf, and that never leaves your Mac until you paste.</p>
+  <p>Don’t trust us? <button class="ask" type="button" data-q="Read the source code of NinjaClipy, a Mac app: https://github.com/cesarnml/ninjaclipy
+It asks for macOS's Accessibility permission. In plain words: what does it do with that, what does it save, what does it send anywhere, and is there anything I should worry about?">Copy a question for your agent</button> and let it read the code.</p>
+  <ol class="steps"><li><img src="/setup/ask.webp" width="920" height="1080" alt="NinjaClipy asking for your OK to paste" loading="lazy"><h3>He asks once</h3><p>Open NinjaClipy and click Show Me Where.</p></li><li><img src="/setup/plus.webp" width="576" height="392" alt="The plus button under the list, with NinjaClipy in its menu" loading="lazy"><h3>Click +, then NinjaClipy</h3><p>He stands beside System Settings and shows you each button.</p></li><li><img src="/setup/thisOne.webp" width="576" height="392" alt="Two buttons, with Override System Protections circled" loading="lazy"><h3>This one, on the left</h3><p>Not the blue one. That’s for adding apps one by one.</p></li><li><img src="/setup/locks.webp" width="576" height="392" alt="Five open red locks and an Allow button" loading="lazy"><h3>Click until it looks like this</h3><p>Five OKs, then Allow, then your finger or password.</p></li><li><img src="/setup/shot.webp" width="920" height="1080" alt="NinjaClipy asking for a first screenshot" loading="lazy"><h3>Take a screenshot</h3><p>He shows up. You’re done.</p></li></ol>
+  <p class="fine">Before macOS 27.3 it’s a single switch.</p>
+  </details>
 </div></section>
 
 <section class="creed"><div class="wrap">
   <h2>What NinjaClipy believes</h2>
   <p>Showing beats describing.<br>
-  One screenshot or five, same three keys.<br>
+  One screenshot or five, same shortcut.<br>
   Order matters. Oldest first.<br>
   A screenshot for a chat is not a file.<br>
   Unless you want to keep it. Then save it.<br>

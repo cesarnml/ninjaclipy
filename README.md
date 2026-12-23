@@ -6,14 +6,14 @@
   &nbsp;·&nbsp; Free, macOS 13 or later
 </p>
 
-You're showing Claude or ChatGPT a bug that takes four screenshots to explain. Copy one, paste it, go back, copy the next, paste it. Again, and again...
+You're showing your agent a bug that takes four screenshots to explain. Copy one, paste it, go back, copy the next, paste it. Again, and again...
 
-NinjaClipy lets you copy all four first. Then press **Option + Command + V** and they land in the chat together, oldest first.
+NinjaClipy lets you copy all four first. Then press **Option + Command + V** and they all land in your message, oldest first. Made for the Claude, Codex and Antigravity apps.
 
 ## How it works
 
 1. **Copy screenshots as you go.** Each one pops up as you copy it, and the menu bar keeps count.
-2. **Press Option + Command + V** in Claude, ChatGPT, Codex, Antigravity, or wherever you're typing. They all go in.
+2. **Press Option + Command + V** in Claude, Codex, Antigravity, or wherever you're typing. They all go in.
 3. **That's it.** There's nothing to clean up. Shots delete themselves after 24 hours.
 
 Not sure what you're about to paste? Hold **Option + Command** for a moment and NinjaClipy shows you. Point at it and flip through with the arrow keys, click a check mark to leave a shot out, or click the picture to see it large. You can drag them from there too.
@@ -22,7 +22,7 @@ Press again after adding a few more, and only the ones that aren't in your messa
 
 The shortcuts can be changed in Settings. There's a guide to everything on [the website](https://ninjaclipy.vercel.app/docs).
 
-Want to keep them? Open a folder in Finder and press the same keys.
+Want to keep the shots? Press the same shortcut in a Finder folder.
 
 ## Install
 
@@ -39,18 +39,23 @@ It's early days. If something feels off, [tell me](https://github.com/cesarnml/n
 ## Questions
 
 **Why does macOS warn me about it?**
-To paste for you, NinjaClipy needs a permission macOS describes as controlling your Mac. Window managers and clipboard apps ask for the same one. NinjaClipy uses it to press Paste right after you press the shortcut, to find the text box you're in and which screenshots are already attached there, and to take you to the Screenshots page in System Settings when you click Change. It opens the right page and shows you where to click, and you can take the permission back any time.
+To paste for you, NinjaClipy needs a permission macOS describes as controlling your whole Mac, and it says so in red. It says that about every app that can press a key for you. The only thing NinjaClipy keeps is your shelf of screenshots, and that never leaves your Mac until you paste.
 
-macOS's warning lists what an app with this permission could do. NinjaClipy doesn't record your screen, your sound or what you type, and never will. Your screenshots stay on your Mac until you paste them somewhere.
+Setup takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/#setup). Until you allow it, NinjaClipy does nothing at all.
 
-**Can I use it without that?**
-Yes. Option + Command + V gets the batch ready, then you press Command + V yourself.
+**What if I don't trust you?**
+Good. Ask your agent to read the code:
+
+```
+Read the source code of NinjaClipy, a Mac app: https://github.com/cesarnml/ninjaclipy
+It asks for macOS's Accessibility permission. In plain words: what does it do with that, what does it save, what does it send anywhere, and is there anything I should worry about?
+```
 
 **Which screenshots does it pick up?**
-The ones you copy. On a Mac with standard settings that's Control + Shift + Command + 4 for a selection and Control + Shift + Command + 3 for the whole screen; Settings shows yours. Screenshots saved as files are left alone.
+The ones you copy. On a Mac with standard settings that's Control + Shift + Command + 3 for the whole screen and Control + Shift + Command + 4 for a selection; Settings shows yours. Screenshots saved as files are left alone.
 
 **Will it paste the same screenshot twice?**
-Not in Claude, Claude Code, ChatGPT, Codex or Antigravity on your desktop. When you press the shortcut, NinjaClipy reads the names of the pictures already attached to your message and adds only what's missing. If you pasted your latest one with Command + V, it leaves that one out too, and pressing again adds it anyway. The names are never saved or sent. Other apps don't say what's attached, so there it stops a repeat once and pastes if you press again.
+Not in the Claude, ChatGPT and Antigravity apps, Claude Code and Codex included. When you press the shortcut, NinjaClipy reads the names of the pictures already attached to your message and adds only what's missing. If you pasted your latest one with Command + V, it leaves that one out too, and pressing again adds it anyway. The names are never saved or sent. Other apps don't say what's attached, so there it stops a repeat once and pastes if you press again.
 
 **Can I choose which shots to paste?**
 Yes. Press Control + Option + Command + S, or choose Show Shelf from the menu bar icon, to see everything you copied in the last 24 hours. Click the ones you want, or draw a rectangle around them, then press Option + Command + V in your chat. Point at one and press Space to see it large. You can also drag them out, or delete them.

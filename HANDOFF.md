@@ -1,6 +1,17 @@
-# NinjaClipy handoff (2026-12-24, 0.9.0)
+# NinjaClipy handoff (2026-12-24, 0.9.1)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
+
+## What changed in 0.9.1
+Cesar installed 0.9.0 as a stranger. The permission step was a trap and the words were too many.
+- **Asleep until allowed** (`awake` in `App.swift`): no copies kept, no popups, no shortcuts, a dimmed icon and Finish Setup in the menu. Losing the permission later says so once and leaves the shelf open. The old two-step paste (⌥⌘V, then ⌘V) is gone on purpose.
+- **Setup** (`Setup.swift`): a welcome window with one thing to do at a time (OK, take a screenshot, done), and a card beside System Settings with a drawn picture of the button to press. System Settings' dialogs are windows of their own, and any app can read their size: 540×338 asks which door, 540×915 is the five locks, about 460×340 is the wrong door (Choose Apps). `SetupPage.now` turns the page by that alone. If a macOS update changes those sizes, that's where to look.
+- **Full access is the way shown.** Choose Apps works too: `PastePermission.ready` is true once one app here is allowed, and elsewhere he says "I'm not allowed in … yet". macOS can report being trusted with no app chosen, so `any` alone means little.
+- **Lost copies, found:** a copy empties the clipboard and fills it a moment later without changing the count again. Looking in between lost the shot. `poll` now looks again for up to three seconds.
+- **Menu:** what you do, a line, Settings and Quit. **Settings** fits the smallest window (1040×700) without scrolling; that's also the minimum. The window grows, and remembers its frame for each screen size. Tabs never move it.
+- Whole screen comes before selection everywhere, whatever keys they have.
+- **Site:** the demo is an agent's app with steps of one signup, "one shortcut" (never "three keys"), and folded setup steps drawn by the app itself (`--render-ui`, `NINJACLIPY_STOCK=1` for a new Mac's screenshot keys). Names, in this order: Claude, Codex, Antigravity. Docs say ChatGPT once, since that's the app's name.
+- Dev checks: `NINJACLIPY_PERMISSION=<file>` with none, some or all in it stands in for macOS's answer, live.
 
 ## What changed in 0.9.0
 - **The pen** (`Pen.swift`): P or the pen button in the zoom. Red with a thin white edge, freehand only. Lines are kept with the shot (`Shot.drawing`, in parts of the picture's size) and drawn over the untouched picture on screen. `Shelf.draw` makes the flattened copy ("… drawn.png") once the pen has rested for a moment; `finishDrawings` makes it at once for a paste or on quitting.

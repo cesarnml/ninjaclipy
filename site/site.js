@@ -36,3 +36,10 @@ addEventListener('keydown', e => {
 })
 // Play once on arrival, when the art is ready.
 ninja.decode().catch(() => {}).then(() => setTimeout(paste, 500))
+
+// "See how" opens the folded setup steps on its way there.
+const setup = document.querySelector('#setup details')
+const unfold = () => { if (location.hash === '#setup') setup.open = true }
+addEventListener('hashchange', unfold)
+document.querySelectorAll('a[href="#setup"]').forEach(a => a.addEventListener('click', () => { setup.open = true }))
+unfold()
