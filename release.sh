@@ -1,7 +1,10 @@
 #!/bin/bash
-# Usage: ./release.sh "What changed" ["Another change" ...]
-# Builds, notarizes and staples the app, then publishes it and its Sparkle feed (appcast.xml)
-# as a GitHub release. Bump both versions in Info.plist, commit and push first.
+# Usage: ./release.sh [--beta] "What changed" ["Another change" ...]
+#        ./release.sh --promote        (makes the current beta the latest release)
+# Builds, notarizes and staples the app, then publishes it as a GitHub release: a DMG to download,
+# plus the zip and feed (appcast.xml) that installed copies update from. Then points the Homebrew
+# cask at the DMG. Bump both versions in Info.plist, commit and push first.
+# --beta: a pre-release. New downloads get it; installed copies aren't offered it until --promote.
 #
 # Needs: the Developer ID cert, a notarytool keychain profile (NOTARY_PROFILE, default speakit),
 # the "ninjaclipy" Sparkle key in the login keychain, and gh logged in.
@@ -14,6 +17,12 @@ OUT=build/release
 die() { echo "release: $*" >&2; exit 1; }
 info() { /usr/libexec/PlistBuddy -c "Print $1" Info.plist; }
 
+BETA=
+if [ "${1:-}" = --beta ]; then BETA=1; shift; fi
+if [ "${1:-}" = --promote ]; then
+  gh release edit "v$(info CFBundleShortVersionString)" --repo "$REPO" --prerelease=false --latest
+  exit
+fi
 [ $# -gt 0 ] || die 'say what changed: ./release.sh "Fixed X"'
 VERSION=$(info CFBundleShortVersionString)
 BUILD=$(info CFBundleVersion)
@@ -40,12 +49,16 @@ BIN=build/Sparkle-$(sed -n 's/^SPARKLE_VERSION=//p' build.sh)/bin
 codesign --verify --deep --strict "$APP"
 "$APP/Contents/MacOS/NinjaClipy" --selftest >/dev/null || die "self-test failed"
 
+notarize() {
+  local result
+  result=$(xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json)
+  [[ "$result" == *'"Accepted"'* ]] || die "notarization failed: $result"
+}
 echo "notarizing…"
 rm -rf "$OUT"; mkdir -p "$OUT"
 ditto -c -k --keepParent "$APP" build/notarize.zip
-RESULT=$(xcrun notarytool submit build/notarize.zip --keychain-profile "$NOTARY_PROFILE" --wait --output-format json)
+notarize build/notarize.zip
 rm build/notarize.zip
-[[ "$RESULT" == *'"Accepted"'* ]] || die "notarization failed: $RESULT"
 xcrun stapler staple -q "$APP"
 spctl --assess --type execute "$APP"
 
@@ -58,10 +71,34 @@ ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/$NAME.zip"
   --download-url-prefix "https://github.com/$REPO/releases/download/$TAG/" "$OUT"
 grep -q 'sparkle:edSignature' "$OUT/appcast.xml" || die "the appcast isn't signed"
 
-# A draft until both files are up: installed copies read the feed from the latest release.
+# The download for people: drag the app to Applications.
+DMG=build/NinjaClipy.dmg
+rm -rf build/dmg "$DMG"; mkdir -p build/dmg
+cp -R "$APP" build/dmg/
+create-dmg --volname NinjaClipy --window-size 540 360 --icon-size 112 --icon NinjaClipy.app 140 170 \
+  --app-drop-link 400 170 --hide-extension NinjaClipy.app --no-internet-enable "$DMG" build/dmg >/dev/null \
+  || die "couldn't make the DMG"
+codesign --sign "$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -1 | awk '{print $2}')" --timestamp "$DMG"
+notarize "$DMG"
+xcrun stapler staple -q "$DMG"
+
+# A draft until all files are up: installed copies read the feed from the latest release.
 printf -- '- %s\n' "$@" > build/notes.md
 gh release create "$TAG" --repo "$REPO" --target "$(git rev-parse HEAD)" --draft \
-  --title "NinjaClipy $VERSION" --notes-file build/notes.md "$OUT/$NAME.zip" "$OUT/appcast.xml"
-gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+  --title "NinjaClipy $VERSION" --notes-file build/notes.md "$DMG" "$OUT/$NAME.zip" "$OUT/appcast.xml"
+if [ -n "$BETA" ]; then gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease
+else gh release edit "$TAG" --repo "$REPO" --draft=false --latest; fi
 git fetch -q --tags origin
 echo "released $TAG"
+
+# Homebrew: brew install --cask cesarnml/ninjaclipy/ninjaclipy
+TAP=build/homebrew-ninjaclipy
+rm -rf "$TAP"
+if gh repo clone cesarnml/homebrew-ninjaclipy "$TAP" -- -q; then
+  mkdir -p "$TAP/Casks"
+  sed -e "s/@VERSION@/$VERSION/" -e "s/@SHA@/$(shasum -a 256 "$DMG" | cut -d' ' -f1)/" assets/ninjaclipy.rb > "$TAP/Casks/ninjaclipy.rb"
+  git -C "$TAP" add Casks/ninjaclipy.rb
+  git -C "$TAP" commit -qm "NinjaClipy $VERSION" && git -C "$TAP" push -q && echo "Homebrew cask is at $VERSION"
+else
+  echo "release: the Homebrew cask wasn't updated" >&2
+fi
