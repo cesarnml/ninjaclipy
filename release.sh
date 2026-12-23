@@ -15,6 +15,8 @@ REPO=cesarnml/ninjaclipy
 APP=build/NinjaClipy.app
 OUT=build/release
 die() { echo "release: $*" >&2; exit 1; }
+# Uploads time out on a slow connection: try again before giving up.
+again() { local n; for n in 1 2 3 4; do "$@" && return; echo "release: try $n didn't work" >&2; sleep 5; done; return 1; }
 info() { /usr/libexec/PlistBuddy -c "Print $1" Info.plist; }
 
 BETA=
@@ -51,7 +53,7 @@ codesign --verify --deep --strict "$APP"
 
 notarize() {
   local result
-  result=$(xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json)
+  result=$(again xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json) || die "couldn't reach Apple"
   [[ "$result" == *'"Accepted"'* ]] || die "notarization failed: $result"
 }
 echo "notarizing…"
@@ -83,7 +85,10 @@ xcrun stapler staple -q "$DMG"
 # A draft until all files are up: installed copies read the feed from the latest release.
 printf -- '- %s\n' "$@" > build/notes.md
 gh release create "$TAG" --repo "$REPO" --target "$(git rev-parse HEAD)" --draft \
-  --title "NinjaClipy $VERSION" --notes-file build/notes.md "$DMG" "$OUT/$NAME.zip" "$OUT/appcast.xml"
+  --title "NinjaClipy $VERSION" --notes-file build/notes.md
+for f in "$DMG" "$OUT/$NAME.zip" "$OUT/appcast.xml"; do
+  again gh release upload "$TAG" --repo "$REPO" --clobber "$f" || die "couldn't upload $f; the release is still a draft"
+done
 if [ -n "$BETA" ]; then gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease
 else gh release edit "$TAG" --repo "$REPO" --draft=false --latest; fi
 git fetch -q --tags origin
