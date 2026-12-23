@@ -1,0 +1,301 @@
+import AppKit
+import SwiftUI
+
+// MARK: - Windows that come to you
+
+/// Our windows open on the desktop and screen you're on, and NinjaClipy is in ⌘Tab and the Dock while one is open.
+enum Stage {
+    /// Pure: the same window, centered on another screen and no larger than it.
+    static func moved(_ f: NSRect, to v: NSRect) -> NSRect {
+        let s = NSSize(width: min(f.width, v.width), height: min(f.height, v.height))
+        return NSRect(x: v.midX - s.width / 2, y: v.midY - s.height / 2, width: s.width, height: s.height)
+    }
+
+    private static func open(_ w: NSWindow) -> Bool { (w.isVisible || w.isMiniaturized) && w.styleMask.contains(.titled) }
+
+    static func present(_ w: NSWindow) {
+        w.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        // Left open on another desktop: without this, macOS would take you to it.
+        if w.isVisible, !w.isOnActiveSpace { w.orderOut(nil) }
+        let mouse = NSEvent.mouseLocation
+        if let here = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }), !here.frame.intersects(w.frame) || w.screen.map({ $0 != here }) == true {
+            w.setFrame(moved(w.frame, to: here.visibleFrame), display: false)
+        }
+        NSApp.setActivationPolicy(.regular)
+        w.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
+    }
+
+    /// The last one closing gives the keyboard back to the app you came from.
+    static func closed(_ w: NSWindow?, hide: Bool = true) {
+        guard !NSApp.windows.contains(where: { $0 !== w && open($0) }) else { return }
+        if hide { NSApp.hide(nil) }
+        settle()
+    }
+
+    /// Out of ⌘Tab and the Dock once no window is left, the updater's included. A minimized one still counts.
+    static func settle() {
+        // Once it's gone: changing this while the window is closing can bring NinjaClipy back to the front.
+        DispatchQueue.main.async {
+            if !NSApp.windows.contains(where: { open($0) }) { NSApp.setActivationPolicy(.accessory) }
+        }
+    }
+}
+
+// MARK: - The window
+
+enum Tab: Int, CaseIterable {
+    case shelf, settings, about
+    var title: String { ["Shelf", "Settings", "About"][rawValue] }
+    var symbol: String { ["square.stack.fill", "gearshape.fill", "info.circle.fill"][rawValue] }
+}
+
+struct MainView: View {
+    @ObservedObject var model: ShelfModel
+    let shelf: Shelf
+    weak var app: AppDelegate?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            switch model.tab {
+            case .shelf:
+                ShelfView(model: model, shelf: shelf, changed: { [weak app] in app?.showCount() },
+                          zoom: { [weak app] ids, id in if let app { app.viewer.show(ids, at: id, app: app) } }, dragged: { [weak app] in app?.bundleDragged() })
+            case .settings:
+                SettingsView(app: app).frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .about:
+                AboutView(update: { [weak app] in app?.updates.check() }).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(Look.ground)
+        .ignoresSafeArea()
+        .frame(minWidth: 640, minHeight: 480)
+    }
+
+    /// Runs up under the window's own buttons.
+    private var header: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            ForEach(Tab.allCases, id: \.self) { t in
+                KeyTab(title: t.title, symbol: t.symbol, on: model.tab == t) { model.tab = t }
+                    .help("\(t.title) (⌘\(t.rawValue + 1))").accessibilityAddTraits(model.tab == t ? .isSelected : [])
+            }
+        }
+        .padding(.bottom, 18)
+        .frame(maxWidth: .infinity).frame(height: 84, alignment: .bottom)
+        .overlay(alignment: .bottomTrailing) {
+            if model.tab != .about, let n = NSImage(named: "NinjaPeek") { Image(nsImage: n).padding(.trailing, 28).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+        .background(Look.header)
+    }
+}
+
+/// One window for everything, so there's one icon in the Dock and in ⌘Tab.
+final class MainWindow: NSObject, NSWindowDelegate {
+    private static let frameName = "Main"
+    private var window: NSWindow?
+    private var monitor: Any?
+    private weak var app: AppDelegate?
+    let model = ShelfModel()
+
+    /// The shelf is what you're looking at.
+    var showsShelf: Bool { NSApp.isActive && window?.isKeyWindow == true && window?.isOnActiveSpace == true && model.tab == .shelf }
+
+    func show(_ tab: Tab, _ app: AppDelegate) {
+        self.app = app
+        if tab == .shelf { model.filter = .all }
+        model.tab = tab
+        model.refresh()
+        if window == nil {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: MainView(model: model, shelf: app.shelf, app: app)))
+            w.title = "NinjaClipy"
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+            w.isReleasedWhenClosed = false
+            w.delegate = self
+            w.setContentSize(NSSize(width: 1040, height: 720))
+            w.center()
+            w.setFrameUsingName(Self.frameName)
+            window = w
+        }
+        guard let window else { return }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        Stage.present(window)
+        if monitor == nil {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in self?.key(e) == true ? nil : e }
+        }
+    }
+
+    /// Esc closes. On the shelf, Space enlarges the shot under the pointer and ⌘A picks everything.
+    private func key(_ e: NSEvent) -> Bool {
+        guard let w = window, w.isKeyWindow, w.attachedSheet == nil, !KeyRecorder.recording else { return false }
+        let flags = e.modifierFlags.intersection([.command, .option, .control, .shift])
+        if e.keyCode == 53, flags.isEmpty {
+            w.close()
+            return true
+        }
+        guard model.tab == .shelf else { return false }
+        switch (e.keyCode, flags) {
+        case (49, []):
+            guard let id = model.hovered else { return false }  // Space also presses buttons
+            if !e.isARepeat { model.enlarge?(id) }
+        default:
+            // By letter, since A moves on French keyboards; by place where the layout has no A.
+            let c = e.charactersIgnoringModifiers?.lowercased() ?? ""
+            guard flags == .command, c == "a" || (e.keyCode == 0 && c.unicodeScalars.first?.isASCII != true) else { return false }
+            model.pickAll?()
+        }
+        return true
+    }
+
+    func close() { window?.close() }
+
+    /// Out of the Dock again, as it was.
+    func unminimize() -> Bool {
+        guard let w = window, w.isMiniaturized else { return false }
+        w.deminiaturize(nil)
+        return true
+    }
+
+    func windowWillClose(_ n: Notification) {
+        monitor.map(NSEvent.removeMonitor)
+        monitor = nil
+        window?.saveFrame(usingName: Self.frameName)
+        let w = window
+        window = nil  // built afresh next time, so nothing in it runs while it's closed
+        model.confirming = false
+        model.hovered = nil
+        // While you're being shown where to click, that card has to stay up.
+        Stage.closed(w, hide: app?.guide.running != true)
+    }
+}
+
+// MARK: - About
+
+struct AboutView: View {
+    let update: () -> Void
+    private let info = Bundle.main.infoDictionary
+    private var version: String { info?["CFBundleShortVersionString"] as? String ?? "" }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 56) { ninja(300); words }.frame(minWidth: 800)
+            HStack(spacing: 28) { ninja(190); words }
+        }
+        .padding(32)
+    }
+
+    private func ninja(_ h: CGFloat) -> some View {
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [ninjaRed, ninjaRed.opacity(0.78)], startPoint: .top, endPoint: .bottom))
+                .frame(width: h * 0.95, height: h * 0.8)
+            if let n = NSImage(named: "Ninja") { Image(nsImage: n).resizable().scaledToFit().frame(height: h).padding(.bottom, 14) }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("NinjaClipy").font(.system(size: 38, weight: .heavy, design: .rounded))
+                Text("Take a few screenshots, paste them all at once.").font(.title3).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 10) {
+                Text("Version \(version)").monospacedDigit()
+                Button("Check for Updates…", action: update).controlSize(.small)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                link("Website", "globe", "https://ninjaclipy.vercel.app")
+                link("Source code on GitHub", "chevron.left.forwardslash.chevron.right", "https://github.com/cesarnml/ninjaclipy")
+                link("What's new", "sparkles", "https://github.com/cesarnml/ninjaclipy/releases")
+                link("Report a problem or an idea", "bubble.left.fill", "https://github.com/cesarnml/ninjaclipy/issues")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your screenshots stay on this Mac until you paste them somewhere, and delete themselves after 24 hours.")
+                HStack(spacing: 4) {
+                    Text("Free and open source. Made by")
+                    Link("Cesar", destination: URL(string: "https://codewithcesar.blog")!).foregroundStyle(Look.coral)
+                }
+            }
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: 400, alignment: .leading)
+    }
+
+    private func link(_ title: String, _ symbol: String, _ to: String) -> some View {
+        Link(destination: URL(string: to)!) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(Look.coral).frame(width: 22)
+                Text(title).foregroundStyle(Color.primary)
+                Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.secondary)
+            }
+            .frame(height: 26).contentShape(Rectangle())
+        }
+        .help(to)
+    }
+}
+
+// MARK: - Raycast
+
+/// `ninjaclipy://shelf` and friends, for Raycast and other launchers. Any app or web page can open one, so the first
+/// three do nothing without you: clearing asks first. Pasting is only for launchers you run yourself.
+enum Command: String, CaseIterable {
+    case paste, shelf, settings, clear
+    var name: String { ["paste": "NinjaClipy Paste", "shelf": "NinjaClipy Shelf", "settings": "NinjaClipy Settings", "clear": "Clear NinjaClipy Shelf"][rawValue]! }
+    var link: String { "ninjaclipy://\(rawValue)" }
+    /// One of Raycast's own icons: it takes no others from an import.
+    var icon: String { ["paste": "image", "shelf": "layers", "settings": "cog", "clear": "trash"][rawValue]! }
+
+    init?(_ u: URL) {
+        guard u.scheme?.lowercased() == "ninjaclipy", let h = u.host?.lowercased() else { return nil }
+        self.init(rawValue: h)
+    }
+}
+
+/// Apps that open links because you picked a command in them, never because a web page asked.
+enum Launcher {
+    static let raycast = "com.raycast.macos"
+    static let known: Set<String> = [raycast, "com.runningwithcrayons.Alfred", "at.obdev.LaunchBar"]
+
+    /// The launcher that sent the link being opened right now, if one did. Raycast's helpers count as Raycast.
+    static func sender() -> String? {
+        guard var pid = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value else { return nil }
+        for _ in 0..<4 where pid > 1 {
+            if let b = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier, known.contains(b) { return b }
+            var info = proc_bsdinfo()
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return nil }
+            pid = Int32(info.pbi_ppid)
+        }
+        return nil
+    }
+}
+
+enum Raycast {
+    private static var app: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: Launcher.raycast) }
+    static var installed: Bool { app != nil }
+
+    /// Raycast doesn't say which commands it has. One that ran from there is certainly in it.
+    enum State { case new, sent, added }
+    static func state(_ c: Command) -> State {
+        Prefs.raycastSeen.contains(c.rawValue) ? .added : Prefs.raycastSent.contains(c.rawValue) ? .sent : .new
+    }
+
+    /// Raycast's own import page, with our commands filled in. Raycast 2 moved it.
+    static func importURL(_ commands: [Command] = Command.allCases, v2: Bool) -> URL? {
+        func json(_ o: Any) -> String {
+            let d = (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
+            return String(decoding: d, as: UTF8.self).addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        }
+        let all = commands.map { v2 ? ["name": $0.name, "link": $0.link, "iconName": $0.icon] : ["name": $0.name, "link": $0.link] }
+        return URL(string: v2 ? "raycast://extensions/raycast/quicklinks/import-quicklinks?context=\(json(all))"
+                              : "raycast://quicklinks/import?" + all.map { "quicklinks=\(json($0))" }.joined(separator: "&"))
+    }
+
+    static func add(_ commands: [Command]) {
+        let v = app.flatMap { Bundle(url: $0)?.infoDictionary?["CFBundleShortVersionString"] as? String } ?? ""
+        guard let u = importURL(commands, v2: (Int(v.prefix { $0 != "." }) ?? 0) >= 2), NSWorkspace.shared.open(u) else { return }
+        Prefs.raycastSent.formUnion(commands.map(\.rawValue))
+    }
+}

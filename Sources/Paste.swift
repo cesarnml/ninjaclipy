@@ -11,7 +11,7 @@ struct KeyCombo: Codable, Equatable {
     let key: String    // as written on the key
 
     static let paste = KeyCombo(code: UInt32(kVK_ANSI_V), mods: UInt32(optionKey | cmdKey), key: "V")
-    static let shelf = KeyCombo(code: UInt32(kVK_ANSI_V), mods: UInt32(controlKey | optionKey | cmdKey), key: "V")
+    static let shelf = KeyCombo(code: UInt32(kVK_ANSI_S), mods: UInt32(controlKey | optionKey | cmdKey), key: "S")
 
     static let signs: [(flag: NSEvent.ModifierFlags, carbon: Int, sign: String)] = [
         (.control, controlKey, "⌃"), (.option, optionKey, "⌥"), (.shift, shiftKey, "⇧"), (.command, cmdKey, "⌘"),
@@ -173,6 +173,105 @@ enum TypingSpot {
     }
 }
 
+// MARK: - Reading what's on screen
+
+extension AXUIElement {
+    func get(_ k: String) -> AnyObject? {
+        var v: AnyObject?
+        return AXUIElementCopyAttributeValue(self, k as CFString, &v) == .success ? v : nil
+    }
+    func element(_ k: String) -> AXUIElement? {
+        guard let v = get(k), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
+        return (v as! AXUIElement)
+    }
+    var role: String? { self.get(kAXRoleAttribute) as? String }
+    /// What it's called.
+    var words: [String] { [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].compactMap { self.get($0) as? String } }
+    var height: CGFloat {
+        guard let v = get(kAXSizeAttribute), CFGetTypeID(v) == AXValueGetTypeID() else { return 0 }
+        var s = CGSize.zero
+        AXValueGetValue(v as! AXValue, .cgSize, &s)
+        return s.height
+    }
+
+    /// Everything inside that fits, looking at no more than `limit` things. Doesn't look inside one that fits.
+    func all(where fits: (AXUIElement) -> Bool, limit: Int) -> [AXUIElement] {
+        var out: [AXUIElement] = [], queue = [self], i = 0
+        while i < queue.count, i < limit {
+            let e = queue[i]
+            i += 1
+            if fits(e) { out.append(e) } else { queue += e.get(kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        }
+        return out
+    }
+}
+
+// MARK: - What's in the prompt already
+
+/// Reads the names of the pictures attached to the message being written, at the moment you paste. Nothing is kept.
+enum Prompt {
+    /// Apps known to name them, so finding none means there are none.
+    static let readable: Set<String> = ["com.anthropic.claudefordesktop", "com.openai.codex", "com.google.antigravity"]
+
+    /// nil when the app doesn't say.
+    static func attached(pid: pid_t, bid: String) -> [String]? {
+        guard PastePermission.covers(bid) else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.2)
+        // Electron apps answer only once asked to. Off again right after: it costs them work.
+        let key = "AXManualAccessibility"
+        let was = app.get(key) as? Bool == true
+        if !was { AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanTrue) }  // Codex reports an error, and does it
+        defer { if !was { AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanFalse) } }
+        // The answer builds up over a moment, about 50 ms: good once it comes out the same twice. "None" waits a little longer.
+        var last: [String]?
+        let start = Date()
+        while Date().timeIntervalSince(start) < (readable.contains(bid) ? 1 : 0.4) {
+            let now = read(app)
+            if let now, now == last, !now.isEmpty || Date().timeIntervalSince(start) > 0.25 { return now.isEmpty && !readable.contains(bid) ? nil : now }
+            last = now
+            usleep(60_000)
+        }
+        return nil
+    }
+
+    private static func read(_ app: AXUIElement) -> [String]? {
+        guard let window = app.element(kAXFocusedWindowAttribute) ?? app.element(kAXMainWindowAttribute) else { return nil }
+        let typing = [kAXTextAreaRole, kAXTextFieldRole]
+        var box = app.element(kAXFocusedUIElementAttribute)
+        if box?.role.map(typing.contains) != true {  // on a message or a button: the app sends pastes to its one text box
+            let boxes = window.all(where: { $0.role == kAXTextAreaRole }, limit: 6000)
+            box = boxes.count == 1 ? boxes[0] : nil
+        }
+        guard let box else { return nil }
+        // Out from the text box to the whole composer, but not as far as the conversation.
+        let most = box.height + 320
+        var around = box
+        for _ in 0..<12 {
+            guard let up = around.element(kAXParentAttribute), up.role != "AXWebArea", up.role != kAXWindowRole, up.height <= most else { break }
+            around = up
+        }
+        return around.all(where: { $0.role == kAXButtonRole }, limit: 1500).flatMap(\.words).filter(isPicture)
+    }
+
+    static func isPicture(_ s: String) -> Bool {
+        let s = s.lowercased()
+        return s.count < 300 && [".png", ".jpg", ".jpeg"].contains(where: s.hasSuffix)
+    }
+
+    /// Pure: which of `shots` (file names, oldest first) still have to go in. `twin`: the newest was left out because a
+    /// picture pasted with ⌘V is there, and ⌘V would have pasted that very shot.
+    static func missing(_ shots: [String], attached: [String], newestCopied: Bool) -> (paste: [Int], twin: Bool) {
+        // Told as "x.png", "Remove x.png" or, in Claude's chat, "1798051260734_x.png".
+        func has(_ file: String) -> Bool { attached.contains { $0 == file || $0.hasSuffix(" " + file) || $0.hasSuffix("_" + file) } }
+        var out = shots.indices.filter { !has(shots[$0]) }
+        let nameless = has("image.png")  // what the app calls a ⌘V picture
+        guard nameless, newestCopied, let l = out.last, l == shots.count - 1 else { return (out, false) }
+        out.removeLast()
+        return (out, true)
+    }
+}
+
 // MARK: - Clipboard
 
 /// What was on the clipboard before a batch went through it, to put back afterwards.
@@ -240,8 +339,54 @@ enum MacKeys {
         return out + String(Character(u)).uppercased()
     }
 
+    private static let settings = "com.apple.systempreferences"
+    /// Apple's Screenshot app's icon.
+    static let icon: NSImage? = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.screenshot.launcher").map { NSWorkspace.shared.icon(forFile: $0.path) }
+    /// macOS lets us pick Screenshots in the list. Without that it opens on whatever it likes.
+    static var canChoose: Bool { PastePermission.covers(settings) }
+
+    /// Always ends on Keyboard Shortcuts › Screenshots, whatever System Settings was showing.
     static func openSettings() {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts")!)
+        let page = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts")!
+        Task { @MainActor in
+            let running = NSRunningApplication.runningApplications(withBundleIdentifier: settings).first
+            guard canChoose else {
+                // It opens the list only when starting out; already open, it can stay where it was.
+                running?.terminate()
+                for _ in 0..<30 where running?.isTerminated == false { try? await Task.sleep(nanoseconds: 100_000_000) }
+                NSWorkspace.shared.open(page)
+                return
+            }
+            NSWorkspace.shared.open(page)
+            // The list slides in when it's ready, which takes a while the first time.
+            let start = Date()
+            var again = false
+            while Date().timeIntervalSince(start) < 10 {
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: settings).first?.processIdentifier else { continue }
+                if await Task.detached(operation: { chooseScreenshots(pid) }).value { return }
+                // Showing the Keyboard page already, it can miss the first request. Ask once more, unless you've moved on.
+                if !again, Date().timeIntervalSince(start) > 2.5, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
+                    again = true
+                    NSWorkspace.shared.open(page)
+                }
+            }
+        }
+    }
+
+    /// Selects Screenshots in the Keyboard Shortcuts list. False while it isn't there yet.
+    private static func chooseScreenshots(_ pid: pid_t) -> Bool {
+        let table = Bundle(path: "/System/Library/ExtensionKit/Extensions/KeyboardSettings.appex")
+        let names = Set(["Screenshots shortcuts (AX_DESCRIPTION)", "Screenshots"].compactMap { table?.localizedString(forKey: $0, value: nil, table: "DefaultShortcutsTable") }
+            + ["Screenshots shortcuts", "Screenshots"])
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        for sheet in app.all(where: { $0.role == kAXSheetRole }, limit: 1500) {
+            for row in sheet.all(where: { $0.role == kAXRowRole }, limit: 1500) where !row.all(where: { !names.isDisjoint(with: $0.words) }, limit: 20).isEmpty {
+                AXUIElementSetAttributeValue(row, kAXSelectedAttribute as CFString, kCFBooleanTrue)
+                return row.get(kAXSelectedAttribute) as? Bool == true
+            }
+        }
+        return false
     }
 }
-

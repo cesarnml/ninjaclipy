@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Shelf window
+// MARK: - Shelf
 
 /// Small versions of the shots, made once: a full-screen shot is far bigger than its spot in the grid.
 enum Thumbs {
@@ -39,9 +39,33 @@ enum ShelfFilter: Equatable {
 final class ShelfModel: ObservableObject {
     @Published var tick = 0
     @Published var filter = ShelfFilter.all
-    @Published var zoomed: String?
+    @Published var tab = Tab.shelf
+    @Published var confirming = false    // asking whether to delete everything
+    @Published var band: Set<String>?    // what a rectangle being drawn would pick
     var hovered: String?
+    var anchor: String?                  // the last shot clicked: ⇧-click picks from here
+    var frames: [String: CGRect] = [:]
+    // Set by the shelf, which knows what's showing.
+    var enlarge: ((String) -> Void)?
+    var pickAll: (() -> Void)?
     func refresh() { tick += 1 }
+}
+
+/// Pure: what the arrows go through from `id`: the picked shots if it's one of them, otherwise everything showing.
+func flipThrough(_ id: String, showing: [String], picked: Set<String>) -> [String] {
+    picked.contains(id) ? showing.filter(picked.contains) : showing
+}
+
+/// Pure: everything from one shot to another, both included.
+func range(_ ids: [String], from a: String?, to b: String) -> [String] {
+    guard let j = ids.firstIndex(of: b) else { return [] }
+    guard let a, let i = ids.firstIndex(of: a) else { return [b] }
+    return Array(ids[min(i, j)...max(i, j)])
+}
+
+private struct Frames: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) { value.merge(nextValue()) { $1 } }
 }
 
 func appName(_ bid: String) -> String {
@@ -60,24 +84,30 @@ struct ShelfView: View {
     let shelf: Shelf
     /// Something was picked or removed.
     let changed: () -> Void
+    /// The large view: what the arrows go through, and where to start.
+    let zoom: (_ ids: [String], _ at: String) -> Void
     /// The picked shots were dropped somewhere.
     let dragged: () -> Void
-    @State private var confirming = false
+    @State private var bandRect: CGRect?
+    @State private var bandAdds = false
 
     private var shots: [Shot] { shelf.shots.reversed().filter(model.filter.keeps) }
-    private var picked: Set<String> { Set(shelf.bundle) }
+    private var picked: Set<String> { model.band ?? Set(shelf.bundle) }
 
     var body: some View {
         let _ = model.tick
         VStack(spacing: 0) {
-            if !shelf.shots.isEmpty { filters; Divider() }
+            if !shelf.shots.isEmpty { filters }
             if shots.isEmpty { empty } else { grid }
             Divider()
             footer
         }
-        .overlay { if let id = model.zoomed, let s = shelf.shots.first(where: { $0.id == id }) { zoom(s) } }
-        .frame(minWidth: 560, minHeight: 420)
-        .confirmationDialog("Delete all \(shelf.shots.count) shots?", isPresented: $confirming) {
+        .onAppear {
+            model.hovered = nil
+            model.enlarge = enlarge
+            model.pickAll = { shelf.pick(Array(Set(shelf.bundle).union(shots.map(\.id)))); changed() }
+        }
+        .confirmationDialog("Delete all \(shelf.shots.count) shots?", isPresented: $model.confirming) {
             Button("Delete All", role: .destructive) { shelf.clear(); model.filter = .all; changed() }
         } message: { Text("You can't get them back.") }
     }
@@ -111,69 +141,121 @@ struct ShelfView: View {
                 Text(title)
             }
             .padding(.horizontal, 10).frame(height: 26)
-            .foregroundStyle(on ? .white : .primary)
-            .background(Capsule().fill(on ? ninjaRed : Color.primary.opacity(0.08)))
-            .contentShape(Capsule())
+            .foregroundStyle(on ? Look.ink : .primary)
+            .background(RoundedRectangle(cornerRadius: 13).fill(on ? Look.coral : Look.card)).overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(on ? .clear : Look.edge))
+            .contentShape(RoundedRectangle(cornerRadius: 13))
         }
         .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    private func enlarge(_ id: String) {
+        zoom(flipThrough(id, showing: shots.map(\.id), picked: Set(shelf.bundle)), id)
+    }
+
+    /// ⇧ picks everything from the last shot clicked to this one.
+    private func click(_ s: Shot) {
+        if NSEvent.modifierFlags.contains(.shift), model.anchor != nil {
+            shelf.pick(Array(Set(shelf.bundle).union(range(shots.map(\.id), from: model.anchor, to: s.id))))
+        } else { shelf.toggle(s.id) }
+        model.anchor = s.id
+        changed()
+    }
+
+    /// A rectangle drawn from the empty space picks what it touches. With ⇧ or ⌘ it adds to what's picked, as in Finder.
+    private var banding: some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named("grid"))
+            .onChanged { g in
+                // From a picture it's a drag of the shot itself. Below it is a shot's name.
+                if bandRect == nil, model.frames.values.contains(where: { $0.contains(g.startLocation) && g.startLocation.y < $0.maxY - 24 }) { return }
+                if bandRect == nil { bandAdds = !NSEvent.modifierFlags.isDisjoint(with: [.shift, .command]) }
+                let r = CGRect(x: min(g.startLocation.x, g.location.x), y: min(g.startLocation.y, g.location.y),
+                               width: abs(g.translation.width), height: abs(g.translation.height))
+                bandRect = r
+                let hit = Set(model.frames.filter { $0.value.intersects(r) }.keys)
+                // Touching nothing changes nothing, so a stray drag can't lose what you picked.
+                let now = hit.isEmpty ? nil : bandAdds ? hit.union(shelf.bundle) : hit
+                if model.band != now { model.band = now }
+            }
+            .onEnded { _ in
+                if let b = model.band { shelf.pick(Array(b)) }
+                bandRect = nil
+                model.band = nil
+                changed()
+            }
+    }
+
     private var grid: some View {
-        ScrollView {
+        GeometryReader { geo in ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 380), spacing: 18)], spacing: 18) {
                 ForEach(shots, id: \.id) { s in
                     ShotCell(shot: s, url: shelf.url(s), on: picked.contains(s.id),
                              dragging: picked.contains(s.id) ? shelf.next.shots.map(shelf.url) : [shelf.url(s)],
-                             click: { shelf.toggle(s.id); changed() },
-                             zoom: { model.zoomed = s.id },
+                             click: { click(s) },
+                             zoom: { enlarge(s.id) },
                              dropped: { if picked.contains(s.id) { dragged() } },
                              remove: { model.hovered = nil; shelf.drop([s.id]); changed() },
                              hover: { model.hovered = $0 ? s.id : model.hovered == s.id ? nil : model.hovered })
+                        .background(GeometryReader { g in Color.clear.preference(key: Frames.self, value: [s.id: g.frame(in: .named("grid"))]) })
                 }
             }
             .padding(20)
-        }
+            .frame(minHeight: geo.size.height, alignment: .top)
+            .contentShape(Rectangle())
+            .overlay(alignment: .topLeading) {
+                if let r = bandRect {
+                    Rectangle().fill(Look.coral.opacity(0.16)).overlay(Rectangle().strokeBorder(Look.coral))
+                        .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY).allowsHitTesting(false)
+                }
+            }
+            .gesture(banding)
+            .coordinateSpace(name: "grid")
+            // Rows scrolled away while drawing still count.
+            .onPreferenceChange(Frames.self) { f in if bandRect == nil { model.frames = f } else { model.frames.merge(f) { $1 } } }
+        } }
     }
 
     private var empty: some View {
         VStack(spacing: 10) {
-            Text(shelf.shots.isEmpty ? "No shots yet" : "None here").font(.title3.bold())
+            if shelf.shots.isEmpty, let n = NSImage(named: "Ninja") { Image(nsImage: n).resizable().scaledToFit().frame(height: 190).accessibilityHidden(true) }
+            Text(shelf.shots.isEmpty ? "No shots yet" : "None here").font(.system(size: 20, weight: .bold, design: .rounded))
             if shelf.shots.isEmpty {
-                if let k = MacKeys.current().selection { HStack { KeyCaps(keys: k, tint: keyGreen); Text("copies a selection").foregroundStyle(.secondary) } }
+                let mac = MacKeys.current()
+                VStack(alignment: .leading, spacing: 8) {
+                    if let k = mac.selection { HStack { KeyCaps(keys: k, tint: keyGreen); Text("copies a selection").foregroundStyle(.secondary) } }
+                    if let k = mac.screen { HStack { KeyCaps(keys: k, tint: keyGreen); Text("copies the whole screen").foregroundStyle(.secondary) } }
+                    if mac.selection == nil, mac.screen == nil { Button("Turn on the shortcuts…") { MacKeys.openSettings() } }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var footer: some View {
-        let n = shelf.bundle.count
+        let n = picked.count
         return HStack(spacing: 10) {
             if n == 0 { Text("Click the shots you want to paste").foregroundStyle(.secondary) } else {
-                Text("\(n) picked").font(.headline).foregroundStyle(ninjaRed)
+                HStack(spacing: 6) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Look.coral); Text("\(n) picked") }.font(.headline)
                 KeyCaps(keys: Prefs.pasteKey.text)
                 Text("pastes \(n == 1 ? "it" : "them") wherever you're typing").foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            if n > 0 { Button("Pick None") { shelf.pick([]); changed() } }
+            if !shots.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { KeyCaps(keys: "Space"); Text("enlarges the one you point at").foregroundStyle(.secondary) }
+                    HStack(spacing: 6) { KeyCaps(keys: "Space"); Text("enlarges").foregroundStyle(.secondary) }
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .lineLimit(1)
+            }
+            if n > 0 { Button("Deselect All") { shelf.pick([]); changed() } }
             Menu("Delete") {
                 if n > 0 { Button("Delete \(n) Picked") { shelf.drop(shelf.bundle); changed() } }
-                Button("Delete All…") { confirming = true }
+                Button("Delete All…") { model.confirming = true }
             }
             .fixedSize().disabled(shelf.shots.isEmpty)
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
-    }
-
-    private func zoom(_ s: Shot) -> some View {
-        ZStack {
-            Color.black.opacity(0.82)
-            if let i = NSImage(contentsOf: shelf.url(s)) {
-                Image(nsImage: i).resizable().scaledToFit().frame(maxWidth: i.size.width, maxHeight: i.size.height).padding(24)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { model.zoomed = nil }
-        .accessibilityAddTraits(.isButton).accessibilityLabel("Close")
+        .background(Look.card)
     }
 }
 
@@ -193,7 +275,7 @@ struct ShotCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.06))
+                RoundedRectangle(cornerRadius: 10).fill(Look.card)
                 if let image {
                     Image(nsImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 5)).padding(8)
                         .opacity(on || over || shot.pastedAt == nil ? 1 : 0.55)
@@ -201,9 +283,9 @@ struct ShotCell: View {
                 DragShots(urls: dragging, clicked: click, changed: { _, taken in if taken { dropped() } })
             }
             .aspectRatio(1.6, contentMode: .fit)
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(on ? ninjaRed : .clear, lineWidth: 3))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(on ? Look.coral : over ? Look.coral.opacity(0.5) : Look.edge, lineWidth: on ? 3 : 1))
             .overlay(alignment: .topLeading) {
-                if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundStyle(.white, ninjaRed).padding(8).allowsHitTesting(false) }
+                if on { Check(on: true).padding(8).allowsHitTesting(false) }
             }
             .overlay(alignment: .topTrailing) {
                 if over {
@@ -237,63 +319,5 @@ struct ShotCell: View {
                 .frame(width: 26, height: 26).background(Circle().fill(.black.opacity(0.7)))
         }
         .buttonStyle(.plain).help(help).accessibilityLabel(help)
-    }
-}
-
-final class ShelfWindow: NSObject, NSWindowDelegate {
-    private var window: NSWindow?
-    private var monitor: Any?
-    let model = ShelfModel()
-
-    var isOpen: Bool { window?.isVisible == true }
-
-    /// `zoom`: a shot to show large straight away, for a click on a popup's picture.
-    func show(_ app: AppDelegate, zoom: String? = nil) {
-        if window == nil {
-            let view = ShelfView(model: model, shelf: app.shelf, changed: { [weak app] in app?.showCount() },
-                                 dragged: { [weak app] in app?.bundleDragged() })
-            let w = NSWindow(contentViewController: NSHostingController(rootView: view))
-            w.title = "NinjaClipy Shelf"
-            w.styleMask = [.titled, .closable, .resizable]
-            w.isReleasedWhenClosed = false
-            w.delegate = self
-            w.setContentSize(NSSize(width: 1040, height: 700))
-            w.center()
-            w.setFrameAutosaveName("Shelf")
-            window = w
-        }
-        model.filter = .all
-        model.zoomed = zoom
-        model.refresh()
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
-        if monitor == nil {
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in self?.key(e) == true ? nil : e }
-        }
-    }
-
-    /// Space enlarges the shot under the pointer, Esc steps back, ⌘W closes (there's no menu bar to do it).
-    private func key(_ e: NSEvent) -> Bool {
-        guard let w = window, w.isKeyWindow, w.attachedSheet == nil else { return false }
-        let flags = e.modifierFlags.intersection([.command, .option, .control, .shift])
-        switch (e.keyCode, flags) {
-        case (49, []):
-            guard model.zoomed != nil || model.hovered != nil else { return false }  // Space also presses buttons
-            model.zoomed = model.zoomed == nil ? model.hovered : nil
-        case (53, []): if model.zoomed != nil { model.zoomed = nil } else { w.close() }
-        case (13, .command): w.close()
-        default: return false
-        }
-        return true
-    }
-
-    func close() { window?.close() }
-
-    func windowWillClose(_ n: Notification) {
-        monitor.map(NSEvent.removeMonitor)
-        monitor = nil
-        model.zoomed = nil
-        // Hand the keyboard back to the app you came from.
-        if !NSApp.windows.contains(where: { $0 !== window && $0.isVisible && $0.styleMask.contains(.titled) }) { NSApp.hide(nil) }
     }
 }

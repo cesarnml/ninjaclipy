@@ -32,15 +32,18 @@ enum Prefs {
         get { Set(d.stringArray(forKey: "ignored") ?? []) }
         set { d.set(Array(newValue).sorted(), forKey: "ignored") }
     }
-    /// Show the bundle on switching to an agent, for as long as it hasn't been pasted.
-    static var preview: Bool {
-        get { d.object(forKey: "preview") as? Bool ?? true }
-        set { d.set(newValue, forKey: "preview") }
+    /// Off: popups only when you ask for one, or when a paste needs you.
+    static var popups: Bool {
+        get { d.object(forKey: "popups") as? Bool ?? true }
+        set { d.set(newValue, forKey: "popups") }
     }
-    /// Popups in the bottom-right corner instead of near what you're doing.
-    static var popupsInCorner: Bool {
-        get { d.bool(forKey: "popupsInCorner") }
-        set { d.set(newValue, forKey: "popupsInCorner") }
+    static var popupPlace: PopupPlace {
+        get { d.string(forKey: "popupPlace").flatMap(PopupPlace.init) ?? .center }
+        set { d.set(newValue.rawValue, forKey: "popupPlace") }
+    }
+    static var popupSize: PopupSize {
+        get { d.string(forKey: "popupSize").flatMap(PopupSize.init) ?? .medium }
+        set { d.set(newValue.rawValue, forKey: "popupSize") }
     }
     static var onboarded: Bool {
         get { d.bool(forKey: "onboarded") }
@@ -67,6 +70,15 @@ enum Prefs {
         }
         set { d.set(newValue.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: "shelfKey") }
     }
+    /// Commands handed to Raycast, and commands that have been run from it.
+    static var raycastSent: Set<String> {
+        get { Set(d.stringArray(forKey: "raycastSent") ?? []) }
+        set { d.set(newValue.sorted(), forKey: "raycastSent") }
+    }
+    static var raycastSeen: Set<String> {
+        get { Set(d.stringArray(forKey: "raycastSeen") ?? []) }
+        set { d.set(newValue.sorted(), forKey: "raycastSeen") }
+    }
     /// Held on their own, these show the bundle. Empty: never.
     static var peekKeys: NSEvent.ModifierFlags {
         get { (d.object(forKey: "peekKeys") as? Int).map { NSEvent.ModifierFlags(rawValue: UInt($0)) } ?? [.option, .command] }
@@ -74,10 +86,20 @@ enum Prefs {
     }
 }
 
-/// Agents whose prompt box is where a bundle usually goes: it's shown on switching to them.
-let agentApps: Set<String> = [
-    "com.anthropic.claudefordesktop", "com.openai.codex", "com.openai.chat", "com.google.antigravity",
-]
+enum PopupPlace: String { case near, center, corner }
+
+enum PopupSize: String {
+    case small, medium, large
+    /// Room for the picture. The card is a little wider.
+    var picture: NSSize {
+        switch self {
+        case .small: return NSSize(width: 264, height: 150)
+        case .medium: return NSSize(width: 344, height: 244)
+        case .large: return NSSize(width: 544, height: 374)
+        }
+    }
+}
+
 /// Agents that attach only the first file of a paste, so they get one paste per shot.
 let oneAtATime: Set<String> = ["com.google.antigravity"]
 
@@ -93,6 +115,9 @@ func migratePrefs() {
         if Prefs.d.object(forKey: "ignored") != nil { Prefs.ignored.remove("com.apple.dt.Xcode") }
         for k in ["screenshotKeys", "askedScreenRecording", "autoPaste"] { Prefs.d.removeObject(forKey: k) }
     }
+    // 0.8 has three places for popups, and no longer shows the bundle on switching to an agent.
+    if Prefs.d.bool(forKey: "popupsInCorner") { Prefs.popupPlace = .corner }
+    for k in ["popupsInCorner", "preview"] { Prefs.d.removeObject(forKey: k) }
 }
 
 // MARK: - What counts as a shot

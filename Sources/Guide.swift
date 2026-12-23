@@ -26,6 +26,8 @@ final class Guide {
         return ["Find NinjaClipy in the list.", "Turn on the switch beside it.", "Confirm with Touch ID or your password."]
     }
 
+    var running: Bool { timer != nil }
+
     func start() {
         stop()
         missing = 0
@@ -153,7 +155,7 @@ struct GuideCard: View {
             Divider()
             VStack(alignment: .leading, spacing: 5) {
                 Text("About that warning").font(.callout.bold())
-                Text("macOS shows it for every app here. It lists what an app could do, not what NinjaClipy does: paste when you press \(Prefs.pasteKey.text), and find the text box you're in.")
+                Text("macOS shows it for every app here. It lists what an app could do, not what NinjaClipy does: paste when you press \(Prefs.pasteKey.text), see where you're typing and which screenshots are already there, and open the Screenshots page in System Settings.")
                 Text("It doesn't record your screen, your sound or what you type, and never will. Your screenshots stay on this Mac until you paste them somewhere.").fontWeight(.semibold).foregroundStyle(.primary)
                 Link("Check the code yourself", destination: URL(string: "https://github.com/cesarnml/ninjaclipy")!)
             }

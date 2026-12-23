@@ -157,6 +157,34 @@ func selfTest() -> Int32 {
         check(scr.contains(f) && !f.contains(p), "popup by \(p) is on screen and not under the pointer")
     }
     check(popupFrame(size: sz, visible: scr).maxX == 984, "no spot: bottom right")
+    let mid = popupFrame(size: sz, center: true, visible: NSRect(x: 0, y: 80, width: 1000, height: 700))
+    check(mid.midX == 500 && mid.minY > 80 && mid.minY < 120, "bottom center: in the middle, just above the Dock")
+    check(Stage.moved(NSRect(x: 5000, y: 0, width: 1200, height: 500), to: scr) == NSRect(x: 0, y: 150, width: 1000, height: 500), "a window follows you to another screen, and fits it")
+
+    // Looking through shots
+    let abcd = ["a", "b", "c", "d"]
+    check(step(abcd, from: "d", by: 1) == "a" && step(abcd, from: "a", by: -1) == "d" && step([], from: "a", by: 1) == nil, "arrows go round")
+    check(flipThrough("b", showing: abcd, picked: ["b", "d"]) == ["b", "d"] && flipThrough("a", showing: abcd, picked: ["b"]) == abcd, "arrows stay in the picked shots, or go through all")
+    check(range(abcd, from: "c", to: "a") == ["a", "b", "c"] && range(abcd, from: nil, to: "b") == ["b"] && range(abcd, from: "gone", to: "b") == ["b"], "⇧-click picks a run")
+
+    // Links and Raycast
+    check(Command(URL(string: "ninjaclipy://shelf")!) == .shelf && Command(URL(string: "ninjaclipy://CLEAR/")!) == .clear, "reads our links")
+    check(Command(URL(string: "ninjaclipy://nope")!) == nil && Command(URL(string: "https://shelf")!) == nil, "ignores others")
+    check(Launcher.sender() == nil, "no launcher, no trust")
+    let ctx = URLComponents(url: Raycast.importURL(v2: true)!, resolvingAgainstBaseURL: false)?.queryItems?.first?.value ?? ""
+    check((try? JSONSerialization.jsonObject(with: Data(ctx.utf8)) as? [[String: String]])?.map { $0["link"] } == ["ninjaclipy://paste", "ninjaclipy://shelf", "ninjaclipy://settings", "ninjaclipy://clear"], "hands Raycast its commands")
+
+    // Only what's missing from the prompt
+    func miss(_ a: [String], _ copied: Bool = false) -> String { let m = Prompt.missing(["1.png", "2.png", "3.png"], attached: a, newestCopied: copied); return "\(m.paste)\(m.twin)" }
+    check(miss([]) == "[0, 1, 2]false", "an empty prompt gets them all")
+    check(miss(["1.png", "Remove 1.png", "other.png"]) == "[1, 2]false" && miss(["Remove 1.png", "2.png", "3.png"]) == "[]false", "only the ones that aren't there")
+    check(miss(["11.png"]) == "[0, 1, 2]false" && miss(["Remove 1798_1.png"]) == "[1, 2]false", "a longer name isn't the same shot, unless it's a number in front")
+    check(miss(["image.png"], true) == "[0, 1]true" && miss(["image.png"]) == "[0, 1, 2]false", "leaves out the shot ⌘V put there")
+    check(miss(["image.png", "3.png"], true) == "[0, 1]false" && miss(["image.png", "1.png", "2.png"], true) == "[]true", "and only that one")
+    check(Prompt.isPicture("Remove Screenshot 2026.PNG") && !Prompt.isPicture("Send"), "knows a picture's name")
+    let fl = Flipper(abcd, at: "a")
+    fl.go(-1)
+    check(fl.at == "d" && fl.nudge == -1, "an arrow moves on and gives a little")
 
     // A one-at-a-time paste that stopped halfway
     let g = Shelf(dir: dir.appendingPathComponent("four"))
@@ -187,19 +215,29 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1] + "/" + name))
     }
     func popup(_ c: PopupContent, _ name: String) {
-        let v = NSHostingView(rootView: PopupView(c: c, close: {}, act: {}, open: { _ in }, drag: { _, _ in }))
+        let v = NSHostingView(rootView: PopupView(c: c, flip: Flipper(c.shots.map(\.path), at: c.shots.isEmpty ? nil : c.shots[c.start].path), close: {}, act: {}, open: { _ in }, toggle: { _ in }, drag: { _, _ in }))
         draw(v, v.fittingSize, name)
     }
-    draw(NSHostingView(rootView: SettingsView(model: SettingsModel(), app: d)), NSSize(width: 480, height: 600), "settings.png")
     let w = NSHostingView(rootView: d.welcome.view())
     draw(w, w.fittingSize, "welcome.png")
     draw(NSHostingView(rootView: GuideCard(close: {})), GuideCard.size, "guide.png")
     let sm = ShelfModel()
     let some = Shelf(dir: shelfDir())
-    draw(NSHostingView(rootView: ShelfView(model: sm, shelf: some, changed: {}, dragged: {})), NSSize(width: 1040, height: 700), "shelf.png")
+    for t in Tab.allCases {
+        sm.tab = t
+        for (n, size) in [("", NSSize(width: 1040, height: 720)), ("-small", NSSize(width: 640, height: 480))] {
+            draw(NSHostingView(rootView: MainView(model: sm, shelf: some, app: d)), size, "\(t)\(n).png")
+        }
+    }
+    sm.tab = .shelf
+    draw(NSHostingView(rootView: ViewerView(model: ViewerModel(), flip: Flipper(some.shots.map(\.id), at: some.shots.last?.id), shelf: some, toggle: { _ in }, close: {})), NSSize(width: 1400, height: 900), "big.png")
     let urls = some.shots.suffix(3).map(some.url)
-    popup(PopupContent(shots: Array(urls.suffix(1)), title: "3 shots ready", keys: "⌥⌘V", after: "to paste"), "popup-new.png")
-    popup(PopupContent(shots: urls, title: "3 shots ready", keys: "⌥⌘V", after: "to paste into Claude"), "popup-bundle.png")
+    popup(PopupContent(shots: Array(urls.suffix(1)), prunable: true, keys: "⌥⌘V"), "popup-new.png")
+    popup(PopupContent(shots: urls, prunable: true, again: { true }, keys: "⌥⌘V"), "popup-bundle.png")
+    for s in ["small", "medium", "large"] {
+        Prefs.d.setVolatileDomain(["popupSize": s], forName: UserDefaults.argumentDomain)
+        popup(PopupContent(shots: urls, start: min(1, urls.count - 1), prunable: true, keys: "⌥⌘V"), "popup-\(s).png")
+    }
     popup(PopupContent(title: "These 3 shots are already in Claude", detail: "We stopped a duplicate paste.", keys: "⌥⌘V", after: "to paste them again"), "popup-again.png")
     popup(PopupContent(title: "3 shots ready", detail: "Allow NinjaClipy once and next time it pastes for you.", keys: "⌘V", after: "to paste", action: "Show Me Where"), "popup-allow.png")
     exit(0)

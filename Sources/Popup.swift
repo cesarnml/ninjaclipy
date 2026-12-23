@@ -10,9 +10,9 @@ enum Spot {
 }
 
 /// Pure: a frame for a popup of `size`, kept on screen. `box` is the text box, `point` the pointer;
-/// with neither it goes in the bottom-right corner.
-func popupFrame(size: NSSize, box: NSRect? = nil, point: NSPoint? = nil, visible v: NSRect) -> NSRect {
-    var o = NSPoint(x: v.maxX - size.width - 16, y: v.minY + 16)
+/// with neither it goes in the bottom-right corner, or the bottom center. `v` leaves out the Dock.
+func popupFrame(size: NSSize, box: NSRect? = nil, point: NSPoint? = nil, center: Bool = false, visible v: NSRect) -> NSRect {
+    var o = NSPoint(x: center ? v.midX - size.width / 2 : v.maxX - size.width - 16, y: v.minY + (center ? 28 : 16))
     if let box {
         o = NSPoint(x: box.midX - size.width / 2, y: box.maxY + 24)
         if o.y + size.height > v.maxY { o.y = box.minY - size.height - 24 }
@@ -29,13 +29,16 @@ func popupFrame(size: NSSize, box: NSRect? = nil, point: NSPoint? = nil, visible
 // MARK: - Popup
 
 struct PopupContent {
-    var shots: [URL] = []       // drawn in a row, or one large
-    var title: String
+    var shots: [URL] = []       // shown one at a time, with nothing under them; dragging takes them all
+    var start = 0               // the one to show first
+    var prunable = false        // shots can be left out of the paste
+    var again: (() -> Bool)?    // they've been pasted already
+    var title = ""              // only without shots, like `detail`, `after` and `action`
     var detail: String?
-    var keys: String?           // drawn as keycaps, with `after` beside them
+    var keys: String?           // drawn as keycaps
     var after: String?
     var action: String?         // a button
-    var bundle: [URL] = []      // what dragging the pictures takes along
+    var shake = false           // no, and why
 }
 
 /// A small panel by whatever you're doing. It never takes focus from the app you're typing in,
@@ -45,23 +48,40 @@ final class Popup {
     private var hideWork: DispatchWorkItem?
     private var generation = 0  // a fade-out from an older popup must not hide a newer one
     private var dragging = false
+    /// The keys that show the bundle are still down.
+    var held = false
+    /// Esc and the arrows belong to the popup while your pointer is on it, and to the app you're in the rest of the time.
+    var wantsKeys: ((_ esc: Bool, _ arrows: Bool) -> Void)?
+    private var flip: Flipper?
 
     func show(_ c: PopupContent, at spot: Spot, seconds: Double, action: (() -> Void)? = nil,
-              onOpen: ((URL) -> Void)? = nil, onDragged: (() -> Void)? = nil) {
+              onOpen: ((URL) -> Void)? = nil, onToggle: ((URL) -> Void)? = nil, onDragged: (() -> Void)? = nil) {
         hideWork?.cancel()
-        let view = PopupView(c: c, close: { [weak self] in self?.hideNow() },
+        wantsKeys?(false, false)
+        let flip = Flipper(c.shots.map(\.path), at: c.shots.isEmpty ? nil : c.shots[max(0, min(c.start, c.shots.count - 1))].path)
+        self.flip = flip
+        let mine = generation + 1
+        // The throw takes a moment, and another popup may be up by then.
+        let view = PopupView(c: c, flip: flip, close: { [weak self] in if self?.generation == mine { self?.hideNow() } },
                              act: { [weak self] in self?.hideNow(); action?() },
                              open: { [weak self] u in self?.hideNow(); onOpen?(u) },
+                             toggle: { onToggle?($0) },
                              drag: { [weak self] on, taken in
                                  self?.dragging = on
                                  if taken { self?.hideNow(); onDragged?() }
                              })
         let host = FirstClickHost(rootView: view)
+        host.pointer = { [weak self, weak host] on in
+            guard let self, let host, host.superview != nil, host === self.panel?.contentView?.subviews.last else { return }
+            let up = on && self.panel?.isVisible == true
+            self.wantsKeys?(up, up && c.shots.count > 1)
+        }
         let size = host.fittingSize
         let p = panel ?? makePanel()
         panel = p
         generation += 1
         dragging = false
+        p.ignoresMouseEvents = false
         place(host, size, at: frame(size, spot), in: p)
         scheduleHide(after: seconds)
     }
@@ -105,7 +125,7 @@ final class Popup {
             (NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) } ?? NSScreen.main)?.visibleFrame
                 ?? NSRect(x: 0, y: 0, width: 800, height: 600)
         }
-        if Prefs.popupsInCorner { return popupFrame(size: size, visible: screen(mouse)) }
+        if Prefs.popupPlace != .near { return popupFrame(size: size, center: Prefs.popupPlace == .center, visible: screen(mouse)) }
         guard case .typing(let app) = spot else { return popupFrame(size: size, point: mouse, visible: screen(mouse)) }
         if let box = TypingSpot.box(in: app) {
             return popupFrame(size: size, box: box, visible: screen(NSPoint(x: box.midX, y: box.midY)))
@@ -128,7 +148,8 @@ final class Popup {
         p.hidesOnDeactivate = false
         p.becomesKeyOnlyIfNeeded = true
         p.isReleasedWhenClosed = false
-        p.sharingType = .none  // the next screenshot shouldn't have this one's popup in it
+        // The next screenshot shouldn't have this one's popup in it. With a test shelf it may: that's how it gets checked.
+        if ProcessInfo.processInfo.environment["NINJACLIPY_SHELF"] == nil { p.sharingType = .none }
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         return p
     }
@@ -137,16 +158,21 @@ final class Popup {
         hideWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, let p = self.panel else { return }
-            // Stay put while the pointer is on it, or its shots are being dragged.
-            if self.dragging || NSMouseInRect(NSEvent.mouseLocation, p.frame, false) { self.scheduleHide(after: 1); return }
+            // Stay put while the pointer is on it, its keys are held, or its shots are being dragged.
+            if self.dragging || self.held || NSMouseInRect(NSEvent.mouseLocation, p.frame, false) { self.scheduleHide(after: 0.8); return }
             self.fade()
         }
         hideWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
+    /// An arrow key.
+    func go(_ n: Int) { if panel?.isVisible == true { flip?.go(n) } }
+
     private func fade() {
         guard let p = panel else { return }
+        wantsKeys?(false, false)
+        p.ignoresMouseEvents = true  // or a pointer arriving now would take Esc for a popup that's gone
         let gen = generation
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.12
@@ -158,6 +184,7 @@ final class Popup {
 
     func hideNow() {
         hideWork?.cancel()
+        wantsKeys?(false, false)
         generation += 1
         panel?.orderOut(nil)
     }
@@ -165,7 +192,24 @@ final class Popup {
 
 /// Buttons work on the first click, though the panel is never the active window.
 final class FirstClickHost<V: View>: NSHostingView<V> {
+    /// The pointer moved on it, or left. A popup that appears under a resting pointer hears nothing until it moves.
+    var pointer: ((Bool) -> Void)?
+    private var area: NSTrackingArea?
+    private var on = false
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        area.map(removeTrackingArea)
+        let a = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self)
+        addTrackingArea(a)
+        area = a
+    }
+    override func mouseMoved(with e: NSEvent) { super.mouseMoved(with: e); if !on { on = true; pointer?(true) } }
+    override func mouseExited(with e: NSEvent) {
+        super.mouseExited(with: e)
+        if e.trackingArea === area { on = false; pointer?(false) }
+    }
 }
 
 /// Green that reads on white as well as on black.
@@ -178,6 +222,7 @@ let ninjaRed = Color(red: 0.85, green: 0.23, blue: 0.18)
 struct KeyCaps: View {
     let keys: String
     var tint: Color?
+    var solid = false   // smaller, and drawn as real keys: they sit on an edge, over whatever is behind
     /// One cap per modifier, then the key itself, which can be a word ("Space").
     static func caps(_ s: String) -> [String] {
         let mods = s.prefix { "⌃⌥⇧⌘".contains($0) }
@@ -187,80 +232,197 @@ struct KeyCaps: View {
     var body: some View {
         HStack(spacing: 4) {
             ForEach(Array(Self.caps(keys).enumerated()), id: \.offset) { _, k in
-                Text(k).font(.system(size: 12, weight: .semibold, design: .rounded))
+                Text(k).font(.system(size: solid ? 11 : 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(tint ?? .primary)
-                    .padding(.horizontal, 5).frame(minWidth: 24, minHeight: 22)
-                    .background(RoundedRectangle(cornerRadius: 5).fill((tint ?? .primary).opacity(0.14)))
-                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder((tint ?? .primary).opacity(0.4)))
+                    .padding(.horizontal, 5).frame(minWidth: solid ? 21 : 24, minHeight: solid ? 20 : 22)
+                    .background {
+                        if solid {
+                            RoundedRectangle(cornerRadius: 5).fill(Look.keySide).offset(y: 2)
+                            RoundedRectangle(cornerRadius: 5).fill(Look.key).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Look.keySide))
+                        } else {
+                            RoundedRectangle(cornerRadius: 5).fill((tint ?? .primary).opacity(0.14))
+                                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder((tint ?? .primary).opacity(0.4)))
+                        }
+                    }
             }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(keys)
     }
 }
 
+/// A round button over a picture.
+struct RoundButton: View {
+    let symbol: String
+    let help: String
+    var size: CGFloat = 28
+    var lit = false
+    let act: () -> Void
+    @State private var over = false
+    var body: some View {
+        Button(action: act) {
+            Image(systemName: symbol).font(.system(size: size * 0.44, weight: .bold)).foregroundStyle(.white)
+                .frame(width: size, height: size).background(Circle().fill(over || lit ? Look.coral : .black.opacity(0.7)))
+                .overlay(Circle().strokeBorder(.white.opacity(0.25)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain).onHover { over = $0 }.help(help).accessibilityLabel(help)
+    }
+}
+
 struct PopupView: View {
     let c: PopupContent
+    @ObservedObject var flip: Flipper
     let close: () -> Void
     let act: () -> Void
     let open: (URL) -> Void
+    let toggle: (URL) -> Void
     let drag: (_ on: Bool, _ taken: Bool) -> Void
+    private let room = Prefs.popupSize.picture
+    @State private var image: NSImage?
+    @State private var out: Set<URL> = []
+    @State private var again: Bool
+    @State private var overClose = false
+    @State private var thrown = false
+    @State private var shakes = 0
 
-    private var width: CGFloat { c.shots.count == 1 ? 260 : 340 }
+    init(c: PopupContent, flip: Flipper, close: @escaping () -> Void, act: @escaping () -> Void, open: @escaping (URL) -> Void,
+         toggle: @escaping (URL) -> Void, drag: @escaping (_ on: Bool, _ taken: Bool) -> Void) {
+        self.c = c; self.flip = flip; self.close = close; self.act = act; self.open = open; self.toggle = toggle; self.drag = drag
+        _image = State(initialValue: flip.at.flatMap(NSImage.init(contentsOfFile:)))
+        _again = State(initialValue: c.again?() ?? false)
+    }
 
-    /// The ninja looks over the top edge, so you know whose popup it is.
+    private var index: Int { c.shots.firstIndex { $0.path == flip.at } ?? 0 }
+    private var width: CGFloat { c.shots.isEmpty ? 340 : room.width + 16 }
+    /// Where the card starts: the ninja is above it.
+    private let top: CGFloat = 44
+
+    /// The ninja looks over the top edge, so you know whose popup it is. What he holds out and the ✕ straddle that edge.
     var body: some View {
-        VStack(alignment: .leading, spacing: -4) {
-            if let ninja = NSImage(named: "NinjaPeek") {
-                Image(nsImage: ninja).padding(.leading, 12).accessibilityLabel("NinjaClipy")
+        card.padding(.top, top).padding(.trailing, 9)
+            .overlay(alignment: .topLeading) {
+                if let ninja = NSImage(named: "NinjaPeek") {
+                    Image(nsImage: ninja).padding(.leading, 12).accessibilityLabel("NinjaClipy").allowsHitTesting(false)
+                }
             }
-            card
+            .overlay(alignment: .topLeading) {
+                if !c.shots.isEmpty, let k = c.keys {
+                    HStack(spacing: 6) {
+                        KeyCaps(keys: k, solid: true)
+                        if again {
+                            Text("again").font(.system(size: 11, weight: .semibold, design: .rounded)).padding(.horizontal, 6).frame(height: 18)
+                                .background(Capsule().fill(Look.key).overlay(Capsule().strokeBorder(Look.keySide)))
+                        }
+                    }
+                    .fixedSize().offset(x: 98, y: top - 10).allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .topTrailing) { closeButton.offset(y: top - 9) }
+            .overlay(alignment: .topLeading) { missile }
+            .shake(shakes)
+            .onChange(of: flip.at) { p in image = p.flatMap(NSImage.init(contentsOfFile:)) }
+            .onAppear { if c.shake { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { shakes += 1 } } }
+    }
+
+    private var closeButton: some View {
+        Button(action: throwAndClose) {
+            Image(systemName: "xmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(overClose || thrown ? .white : .primary)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(overClose || thrown ? Look.coral : Look.key)).overlay(Circle().strokeBorder(Look.keySide))
+                .contentShape(Circle())
         }
+        .buttonStyle(.plain).onHover { overClose = $0 }.help("Close (Esc)").accessibilityLabel("Close")
+    }
+
+    /// A little screenshot, from the ninja's hand to the ✕.
+    @ViewBuilder private var missile: some View {
+        if thrown {
+            Flying(to: CGSize(width: width - 3 - 88, height: top + 3 - 22)) {
+                RoundedRectangle(cornerRadius: 3).fill(.white)
+                    .overlay {
+                        if let image { Image(nsImage: image).resizable().scaledToFill().frame(width: 27, height: 18).clipped() }
+                        else { Image(systemName: "photo.fill").font(.system(size: 11)).foregroundStyle(Look.coral) }
+                    }
+                    .frame(width: 31, height: 22).clipShape(RoundedRectangle(cornerRadius: 3)).shadow(radius: 2)
+            }
+            .position(x: 88, y: 22).allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+
+    private func throwAndClose() {
+        guard !thrown else { return }
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { close(); return }
+        thrown = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + Flying<EmptyView>.seconds, execute: close)
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if !c.shots.isEmpty { pictures }
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(c.title).font(.system(size: 14, weight: .semibold))
-                    if let d = c.detail { Text(d).font(.system(size: 12)).foregroundStyle(.secondary) }
-                    if let k = c.keys {
-                        HStack(spacing: 7) {
-                            KeyCaps(keys: k)
-                            if let a = c.after { Text(a).font(.system(size: 12)).foregroundStyle(.secondary) }
-                        }
-                    }
-                    if let a = c.action { Button(a, action: act).controlSize(.small) }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Button(action: close) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary).padding(4) }
-                    .buttonStyle(.plain).help("Close").accessibilityLabel("Close")
-            }
-        }
-        .padding(12)
-        .frame(width: width)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(nsColor: .windowBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(ninjaRed, lineWidth: 2))
+        Group { if c.shots.isEmpty { words.padding(12).padding(.top, 2) } else { picture.padding([.horizontal, .bottom], 8).padding(.top, 14) } }
+            .frame(width: width)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Look.card))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(ninjaRed, lineWidth: 2))
     }
 
-    private var pictures: some View {
-        let shown = c.shots.count > 5 ? Array(c.shots.prefix(4)) : c.shots
-        return HStack(spacing: 6) {
-            ForEach(shown, id: \.self) { u in
-                Image(nsImage: NSImage(contentsOf: u) ?? NSImage()).resizable().scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 5))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay(DragShots(urls: c.bundle, clicked: { open(u) }, changed: drag))
-                    .accessibilityAddTraits(.isButton).accessibilityLabel("Open on the shelf").accessibilityAction { open(u) }
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(c.title).font(.system(size: 14, weight: .semibold))
+            if let d = c.detail { Text(d).font(.system(size: 12)).foregroundStyle(.secondary) }
+            if let k = c.keys {
+                HStack(spacing: 7) {
+                    KeyCaps(keys: k)
+                    if let after = c.after { Text(after).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1) }
+                }
             }
-            if c.shots.count > shown.count {
-                Text("+\(c.shots.count - shown.count)").font(.headline).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            if let a = c.action { Button(a, action: act).controlSize(.small) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var picture: some View {
+        let u = c.shots[index], isOut = out.contains(u), n = c.shots.count
+        let taking = c.shots.filter { !out.contains($0) }
+        return ZStack {
+            RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.06))
+            Image(nsImage: image ?? NSImage()).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 5)).opacity(isOut ? 0.3 : 1)
+            DragShots(urls: taking.isEmpty ? [u] : taking, clicked: { open(u) }, changed: drag)
+                .accessibilityAddTraits(.isButton).accessibilityLabel("Make it bigger").accessibilityAction { open(u) }
+                .help(taking.count > 1 ? "Click to see it bigger, or drag all \(taking.count) somewhere" : "Click to see it bigger, or drag it somewhere")
+            if n > 1 { Arrows(flip: flip).padding(6) }
+        }
+        .frame(width: room.width, height: room.height)
+        .overlay(alignment: .bottom) {
+            if n > 1 {
+                Text("\(index + 1) of \(n)").font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(.black.opacity(0.7)))
+                    .padding(7).allowsHitTesting(false)
             }
         }
-        .frame(height: c.shots.count == 1 ? 140 : 64)
-        .frame(maxWidth: .infinity)
-        .help(c.bundle.count > 1 ? "Click to see it bigger, or drag all \(c.bundle.count) somewhere" : "Click to see it bigger, or drag it somewhere")
+        .overlay(alignment: .topLeading) {
+            if c.prunable {
+                Button { flick(u) } label: { Check(on: !isOut).padding(7).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).help(isOut ? "Left out. Click to put it back in" : "In the next paste. Click to leave it out")
+                    .accessibilityLabel("In the next paste").accessibilityAddTraits(isOut ? [] : .isSelected)
+            }
+        }
+    }
+
+    private func flick(_ u: URL) {
+        if out.remove(u) == nil { out.insert(u) }
+        toggle(u)
+        again = c.again?() ?? false
+    }
+}
+
+/// Spins across, shrinking a little, and is gone on arrival.
+private struct Flying<C: View>: View {
+    static var seconds: Double { 0.2 }
+    let to: CGSize
+    @ViewBuilder let content: C
+    @State private var there = false
+    var body: some View {
+        content.rotationEffect(.degrees(there ? 400 : -20)).scaleEffect(there ? 0.6 : 1).offset(there ? to : .zero)
+            .onAppear { withAnimation(.easeIn(duration: Self.seconds)) { there = true } }
     }
 }
 

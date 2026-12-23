@@ -51,12 +51,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let welcome = Welcome()
     let updates = Updates()
     let guide = Guide()
-    let settings = SettingsWindow()
-    let shelfWindow = ShelfWindow()
+    let main = MainWindow()
+    let viewer = Viewer()
     var statusItem: NSStatusItem!
     var timers: [Timer] = []
     var activity: NSObjectProtocol?
     var hotKeys: [EventHotKeyRef?] = []
+    var popupKeys: [UInt32: EventHotKeyRef] = [:]        // Esc and the arrows, while the pointer is on a popup
+    var opened: [(url: URL, from: String?)] = []         // links that came in before we were ready
+    var copied: String?              // the shot that's on the clipboard as it was copied
     var failedKeys: [String] = []
     var lastCount = 0
     var lastOtherApp: NSRunningApplication?
@@ -76,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         shelf = Shelf(dir: shelfDir())
         shelf.expire()
         welcome.app = self
+        NSApp.mainMenu = mainMenu()
 
         // Stop App Nap from stretching the poll interval and dropping quick copies.
         activity = ProcessInfo.processInfo.beginActivity(
@@ -112,14 +116,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         if let front = NSWorkspace.shared.frontmostApplication { track(front) }
         refreshHotKeys()
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in Stage.settle() }
         if !Prefs.onboarded { welcome.show() }
+        popup.wantsKeys = { [weak self] in self?.takeKeys(esc: $0, arrows: $1) }
         updates.onFound = { [weak self] v in
+            guard Prefs.popups else { return }  // the menu says so too
             self?.popup.show(PopupContent(title: "NinjaClipy \(v) is ready", detail: "Install it from the menu bar."), at: .pointer, seconds: 4)
         }
         updates.start()
         guide.onDone = { [weak self] in
             self?.popup.show(PopupContent(title: "All set", keys: Prefs.pasteKey.text, after: "pastes your bundle"), at: .pointer, seconds: 5)
         }
+        opened.forEach { run($0.url, from: $0.from) }
+        opened = []
+    }
+
+    // MARK: Links
+
+    func application(_ a: NSApplication, open urls: [URL]) {
+        let from = Launcher.sender()
+        if statusItem == nil { opened += urls.map { ($0, from) } } else { urls.forEach { run($0, from: from) } }
+    }
+
+    /// `from`: the launcher it was picked in, if it was.
+    func run(_ u: URL, from: String?) {
+        let command = Command(u)
+        if from == Launcher.raycast, let c = command { Prefs.raycastSeen.insert(c.rawValue) }
+        switch command {
+        case .paste: if from != nil { pasteFromLauncher() }  // never because a web page asked
+        case .shelf: showShelf()
+        case .settings: showSettings()
+        case .clear:
+            shelf.expire()
+            if shelf.shots.isEmpty { popup.show(PopupContent(title: "The shelf is already empty"), at: .pointer, seconds: 2.5); return }
+            showShelf()
+            DispatchQueue.main.async { self.main.model.confirming = true }  // it slides out of the window, which has to be up
+        case nil: break
+        }
+    }
+
+    /// As if you'd pressed the shortcut where you were typing: the launcher has to be out of the way first.
+    func pasteFromLauncher() {
+        let target = lastOtherApp
+        Task { @MainActor in
+            for i in 0..<40 {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                let front = NSWorkspace.shared.frontmostApplication
+                if i > 2, front?.processIdentifier == target?.processIdentifier { break }
+                if i == 3, NSApp.isActive || front?.bundleIdentifier.map(Launcher.known.contains) == true { target?.activate(options: [.activateIgnoringOtherApps]) }
+            }
+            try? await Task.sleep(nanoseconds: 100_000_000)  // and the text box to have the keyboard back
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == target?.processIdentifier else { return }
+            pasteBatch()
+        }
+    }
+
+    /// The Dock icon was clicked.
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows, !main.unminimize() { showShelf() }
+        return true
     }
 
     // MARK: Clipboard
@@ -133,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let items = pb.pasteboardItems ?? []
         let files = pb.types?.contains(.fileURL) ?? false
         if files != clipHasFiles { clipHasFiles = files; refreshHotKeys() }
-        guard shotType(for: items.flatMap { $0.types.map(\.rawValue) }) != nil else { shelf.forgetLast(); return }
+        guard shotType(for: items.flatMap { $0.types.map(\.rawValue) }) != nil else { shelf.forgetLast(); copied = nil; return }
         var added: Shot?
         for item in items {
             guard let t = shotType(for: item.types.map(\.rawValue)),
@@ -141,16 +196,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                   let png = pngData(d, type: t) else { continue }
             if let s = shelf.add(png, from: lastOtherApp?.bundleIdentifier) { added = s }
         }
-        if let s = added { showCount(); showNewShot(s) }
+        copied = added?.id ?? copied
+        if let s = added { showCount(); if Prefs.popups { showNewShot(s) } }
     }
 
     func showNewShot(_ s: Shot) {
-        popup.show(PopupContent(shots: [shelf.url(s)], title: "\(plural(shelf.batch.count)) ready", keys: Prefs.pasteKey.text, after: "to paste",
-                                bundle: shelf.batch.map(shelf.url)),
-                   at: .pointer, seconds: 3, onOpen: { [weak self] in self?.openShelf(at: $0) }, onDragged: { [weak self] in self?.bundleDragged() })
+        let shots = shelf.batch
+        show(shots, start: shots.firstIndex(of: s) ?? shots.count - 1, at: .pointer, seconds: 3)
     }
 
-    func openShelf(at u: URL) { shelfWindow.show(self, zoom: shelf.shots.first { shelf.url($0) == u }?.id) }
+    /// Shots to look through: arrows, leaving one out, a click for the large view, or dragging them all somewhere.
+    private func show(_ shots: [Shot], start: Int, at spot: Spot, seconds: Double) {
+        let ids = Dictionary(shots.map { (shelf.url($0), $0.id) }) { a, _ in a }
+        popup.show(PopupContent(shots: shots.map(shelf.url), start: start, prunable: true, again: { [weak self] in self?.shelf.next.again == true }, keys: Prefs.pasteKey.text),
+                   at: spot, seconds: seconds,
+                   onOpen: { [weak self] u in
+                       guard let self, let id = ids[u] else { return }
+                       self.viewer.show(shots.map(\.id), at: id, app: self)
+                   },
+                   onToggle: { [weak self] u in
+                       guard let self, let id = ids[u], self.shelf.shots.contains(where: { $0.id == id }) else { return }
+                       self.shelf.toggle(id)
+                       self.showCount()
+                   },
+                   onDragged: { [weak self] in self?.bundleDragged() })
+    }
+
+    /// What popups look like now, after changing how they look.
+    func showSample() {
+        let u = shelf.shots.last.map(shelf.url) ?? Bundle.main.url(forResource: "Ninja@2x", withExtension: "png")
+        popup.show(PopupContent(shots: u.map { [$0] } ?? [], title: "Popups look like this", keys: Prefs.pasteKey.text), at: .pointer, seconds: 2.5)
+    }
 
     func showNoShots(at spot: Spot) {
         if !shelf.shots.isEmpty {
@@ -170,28 +246,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func showCount() {
         let n = shelf.batch.count
         statusItem.button?.title = n > 0 ? "\(n)" : ""
-        shelfWindow.model.refresh()
+        main.model.refresh()
     }
 
     // MARK: Preview
 
-    /// Shows the bundle, and where it would go.
+    /// Shows the bundle.
     func showPreview(seconds: Double) {
         guard let app = lastOtherApp else { return }
-        let shots = shelf.next.shots, urls = shots.map(shelf.url)
+        let shots = shelf.next.shots
         guard !shots.isEmpty else { showNoShots(at: .typing(app)); return }
-        let again = shelf.batch.isEmpty
-        popup.show(PopupContent(shots: urls, title: again ? "Your last \(plural(shots.count))" : "\(plural(shots.count)) ready",
-                                keys: Prefs.pasteKey.text, after: "to paste \(again ? "again " : "")into \(app.localizedName ?? "this app")", bundle: urls),
-                   at: .typing(app), seconds: seconds, onOpen: { [weak self] in self?.openShelf(at: $0) }, onDragged: { [weak self] in self?.bundleDragged() })
+        show(shots, start: 0, at: .typing(app), seconds: seconds)
     }
 
-    /// Holding the peek keys alone for about half a second shows the bundle. Part of the clipboard poll, so it costs nothing extra.
+    /// Holding the peek keys alone for about half a second shows the bundle, for as long as they're held.
+    /// Part of the clipboard poll, so it costs nothing extra.
     func checkHeldKeys() {
         let keys = Prefs.peekKeys
         let held = KeyCombo.text(keys).count > 1 && NSEvent.modifierFlags.intersection([.option, .command, .shift, .control]) == keys
         heldPolls = held ? heldPolls + 1 : 0
-        if heldPolls == 2, !pasting, !NSApp.isActive, !hotKeys.isEmpty { showPreview(seconds: 3) }
+        popup.held = held
+        if heldPolls == 2, !pasting, !NSApp.isActive, !viewer.isOpen, !hotKeys.isEmpty { showPreview(seconds: 2) }
     }
 
     // MARK: Hotkeys
@@ -203,9 +278,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
             let id = hk.id
-            DispatchQueue.main.async { if id == 2 { delegateRef?.toggleShelf() } else { delegateRef?.pasteBatch() } }
+            DispatchQueue.main.async {
+                switch id {
+                case 2: delegateRef?.toggleShelf()
+                case 3: delegateRef?.popup.hideNow()
+                case 4: delegateRef?.popup.go(-1)
+                case 5: delegateRef?.popup.go(1)
+                default: delegateRef?.pasteBatch()
+                }
+            }
             return noErr
         }, 1, &spec, nil, nil)
+    }
+
+    /// Esc closes the popup under your pointer and the arrows flip through it. They're the app's own again right after.
+    func takeKeys(esc: Bool, arrows: Bool) {
+        for (id, key, on) in [(3, kVK_Escape, esc), (4, kVK_LeftArrow, arrows), (5, kVK_RightArrow, arrows)] as [(UInt32, Int, Bool)] {
+            if on, popupKeys[id] == nil {
+                var ref: EventHotKeyRef?
+                RegisterEventHotKey(UInt32(key), 0, EventHotKeyID(signature: OSType(0x4E434C50), id: id), GetApplicationEventTarget(), 0, &ref)
+                popupKeys[id] = ref
+            } else if !on, let k = popupKeys.removeValue(forKey: id) { UnregisterEventHotKey(k) }
+        }
     }
 
     func unregisterHotKeys() {
@@ -237,19 +331,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func finderWants(_ front: String?) -> Bool { front == "com.apple.finder" && clipHasFiles && Prefs.pasteKey == .paste }
 
     func track(_ app: NSRunningApplication) {
-        if app.bundleIdentifier != Bundle.main.bundleIdentifier { lastOtherApp = app }
+        if let b = app.bundleIdentifier, b != Bundle.main.bundleIdentifier, !Launcher.known.contains(b) { lastOtherApp = app }
     }
 
     @objc func frontAppChanged(_ n: Notification) {
         if let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication { track(app) }
         refreshHotKeys()
-        guard Prefs.preview, !pasting, let front = lastOtherApp, front.isActive, let bid = front.bundleIdentifier, agentApps.contains(bid),
-              !Prefs.ignored.contains(bid), !shelf.batch.isEmpty else { return }
-        // A moment for the app to put its cursor back in the text box.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            guard let self, front.isActive, !self.pasting, !self.shelf.batch.isEmpty else { return }
-            self.showPreview(seconds: 3.5)
-        }
     }
 
     // MARK: Paste
@@ -257,6 +344,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// `asked`: the menu says plainly that it pastes the last batch again, so it isn't questioned.
     func pasteBatch(asked: Bool = false) {
         guard !pasting else { return }
+        viewer.close()  // it has the keyboard; the paste belongs to the app underneath
         poll()  // pick up a shot copied just before the shortcut
         heldPolls = 3  // no preview while the keys of this press are still down
         shelf.expire()
@@ -272,25 +360,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             showNoShots(at: .typing(app))
             return
         }
-        if !asked, shelf.isRepeat(in: bid) {
-            guard let r = repeatAsked, r.app == bid, Date().timeIntervalSince(r.at) < 7 else {
-                repeatAsked = (bid, Date())
-                let n = shelf.next.shots.count, name = app.localizedName ?? "this app"
-                popup.show(PopupContent(title: n == 1 ? "This shot is already in \(name)" : "These \(n) shots are already in \(name)",
-                                        detail: "We stopped a duplicate paste.", keys: Prefs.pasteKey.text, after: "to paste \(n == 1 ? "it" : "them") again"),
-                           at: .typing(app), seconds: 6)
+        guard !asked else { paste(shelf.next.shots, into: app, bid); return }  // the menu said how many
+        pasting = true
+        Task { @MainActor in
+            let pid = app.processIdentifier
+            let attached = await Task.detached(operation: { Prompt.attached(pid: pid, bid: bid) }).value
+            pasting = false
+            let sure = repeatAsked.map { $0.app == bid && Date().timeIntervalSince($0.at) < 7 } == true
+            repeatAsked = nil
+            let shots = shelf.next.shots
+            guard !shots.isEmpty, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+            guard let attached else {
+                // The app doesn't say what it has, so go by where these went last.
+                if shelf.isRepeat(in: bid), !sure { stopRepeat(shots.count, app, bid) } else { paste(shots, into: app, bid) }
                 return
             }
+            let (which, twin) = Prompt.missing(shots.map(\.file), attached: attached, newestCopied: !sure && copied != nil && copied == shots.last?.id)
+            let there = shots.count - which.count - (twin ? 1 : 0)
+            if twin { repeatAsked = (bid, Date()) }
+            guard !which.isEmpty else {
+                _ = shelf.takeBatch(for: bid)  // they're in: the next copy starts afresh
+                showCount()
+                popup.show(twin ? PopupContent(title: "Your latest shot looks like it's already there", keys: Prefs.pasteKey.text, after: "again to add it", shake: true)
+                                : PopupContent(title: "Already in your prompt", shake: true), at: .typing(app), seconds: twin ? 6 : 2)
+                return
+            }
+            paste(which.map { shots[$0] }, into: app, bid, there: there, twin: twin)
         }
-        repeatAsked = nil
+    }
 
+    func stopRepeat(_ n: Int, _ app: NSRunningApplication, _ bid: String) {
+        repeatAsked = (bid, Date())
+        let name = app.localizedName ?? "this app"
+        popup.show(PopupContent(title: n == 1 ? "This shot is already in \(name)" : "These \(n) shots are already in \(name)",
+                                detail: "We stopped a duplicate paste.", keys: Prefs.pasteKey.text, after: "to paste \(n == 1 ? "it" : "them") again", shake: true),
+                   at: .typing(app), seconds: 6)
+    }
+
+    /// Pastes `shots`, all of the bundle or what's missing of it. `there`: how many were in the prompt already.
+    /// `twin`: the newest was left out, since it looks like it's there too.
+    func paste(_ shots: [Shot], into app: NSRunningApplication, _ bid: String, there: Int = 0, twin: Bool = false) {
         let pb = NSPasteboard.general
         let allowed = PastePermission.covers(bid)
         // A paste right after another: the clipboard to go back to is still the first one's.
         let pending = restoreWork != nil && pb.changeCount == batchCount ? before : nil
         restoreWork?.cancel(); restoreWork = nil
         before = allowed ? pending ?? ClipboardCopy(pb) : nil
-        let (shots, again) = shelf.takeBatch(for: bid)
+        let again = shelf.takeBatch(for: bid).again
         showCount()
         putOnClipboard(shots)
         let what = plural(shots.count)
@@ -336,8 +452,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 showCount()
                 popup.show(PopupContent(title: "Pasted \(done) of \(shots.count)", detail: again ? nil : "The rest are still ready.", keys: Prefs.pasteKey.text,
                                         after: again ? "to paste them all again" : "to carry on"), at: .pointer, seconds: 6)
-            } else {
-                popup.show(PopupContent(title: "Pasted \(what)"), at: .typing(app), seconds: 1.6)
+            } else if twin {
+                repeatAsked = (bid, Date())
+                popup.show(PopupContent(title: "Added \(done)", detail: "Your latest shot looks like it's already there.", keys: Prefs.pasteKey.text, after: "again to add it"),
+                           at: .typing(app), seconds: 6)
+            } else if Prefs.popups {
+                popup.show(there == 0 ? PopupContent(title: "Pasted \(what)")
+                                      : PopupContent(title: "Added \(done)", detail: there == 1 ? "The other one was already there." : "The other \(there) were already there."),
+                           at: .typing(app), seconds: there == 0 ? 1.6 : 2.5)
             }
             putClipboardBack(after: 2)
         }
@@ -404,6 +526,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !PastePermission.any { add(menu, "Finish Setup…", #selector(showWelcome)) }
         if let v = updates.ready { add(menu, "Install NinjaClipy \(v)…", #selector(checkForUpdates)) }
         add(menu, "Settings…", #selector(showSettings))
+        add(menu, "About NinjaClipy", #selector(showAbout))
         add(menu, "Check for Updates…", #selector(checkForUpdates))
         menu.addItem(NSMenuItem(title: "Quit NinjaClipy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
@@ -427,14 +550,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func showWelcome() { welcome.show() }
 
-    @objc func showSettings() { settings.show(self) }
+    @objc func showSettings() { main.show(.settings, self) }
+
+    @objc func showAbout() { main.show(.about, self) }
+
+    /// In the menu bar while our window is in front.
+    func mainMenu() -> NSMenu {
+        let bar = NSMenu()
+        func sub(_ title: String) -> NSMenu {
+            let item = NSMenuItem(), menu = NSMenu(title: title)
+            item.submenu = menu
+            bar.addItem(item)
+            return menu
+        }
+        let a = sub("NinjaClipy")
+        add(a, "About NinjaClipy", #selector(showAbout))
+        add(a, "Check for Updates…", #selector(checkForUpdates))
+        a.addItem(.separator())
+        add(a, "Settings…", #selector(showSettings)).keyEquivalent = ","
+        a.addItem(.separator())
+        a.addItem(NSMenuItem(title: "Hide NinjaClipy", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        a.addItem(NSMenuItem(title: "Quit NinjaClipy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        let w = sub("Window")
+        for (title, action, key) in [("Shelf", #selector(showShelf), "1"), ("Settings", #selector(showSettings), "2"), ("About", #selector(showAbout), "3")] {
+            add(w, title, action).keyEquivalent = key
+        }
+        w.addItem(.separator())
+        w.addItem(NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
+        w.addItem(NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        return bar
+    }
 
     func setLogin(_ on: Bool) {
         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { NSSound.beep() }
     }
 
-    @objc func showShelf() { shelf.expire(); shelfWindow.show(self) }
+    @objc func showShelf() { shelf.expire(); main.show(.shelf, self) }
 
-    func toggleShelf() { if shelfWindow.isOpen, NSApp.isActive { shelfWindow.close() } else { showShelf() } }
+    func toggleShelf() { if main.showsShelf { main.close() } else { showShelf() } }
 }
 
