@@ -1,0 +1,94 @@
+@font-face { font-family: "Red Hat Display"; src: url(rhd-500.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Red Hat Display"; src: url(rhd-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Red Hat Display"; src: url(rhd-800.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+:root { --red: #d1352a; --deep: #8f1d15; --ink: #22161a; --navy: #2b2f63; --blush: #f6d9d5; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--red); color: #fff; font: 500 18px/1.5 "Red Hat Display", system-ui, sans-serif; overflow-x: hidden; }
+a { color: inherit; text-underline-offset: .18em; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2 { font-weight: 800; letter-spacing: -.02em; line-height: 1.05; text-wrap: balance; }
+h2 { font-size: clamp(32px, 4.4vw, 54px); }
+h3 { font-size: 22px; line-height: 1.25; font-weight: 700; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-inline: 24px; }
+.btn { display: inline-flex; align-items: center; min-height: 56px; padding: 0 28px; border-radius: 12px; background: #fff; color: var(--ink); font-weight: 700; text-decoration: none; box-shadow: inset 0 -4px 0 #d8cfcf, 0 4px 0 var(--deep); transition: transform .08s, box-shadow .08s; }
+.btn:active { transform: translateY(4px); box-shadow: inset 0 -2px 0 #d8cfcf, 0 0 0 var(--deep); }
+
+nav, nav div { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+nav { padding-block: 16px 0; font-size: 17px; }
+nav a { display: flex; align-items: center; min-height: 44px; }
+.brand { gap: 10px; font-weight: 700; text-decoration: none; }
+.brand svg { width: 30px; height: 30px; fill: currentColor; }
+
+/* ── Keys: --k is one key's width ── */
+.stage { --gap: clamp(10px, 2.4vw, 28px); --k: calc((min(100vw, 1160px) - 48px - 2 * var(--gap)) / 3); --kh: min(var(--k), max(104px, 27vh), 270px); position: relative; padding-top: calc(var(--kh) * .58); }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); width: 100%; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.key { height: var(--kh); padding: calc(var(--kh) * .09) calc(var(--kh) * .1); border-radius: calc(var(--kh) * .14); background: linear-gradient(#fff, #f1ecec); --d: calc(var(--kh) * .06); box-shadow: inset 0 calc(var(--d) * -1) 0 #d8cfcf, 0 var(--d) 0 var(--deep), 0 calc(var(--d) * 2) var(--d) rgba(70, 8, 4, .4); display: flex; flex-direction: column; justify-content: space-between; text-align: left; transition: transform .09s, box-shadow .09s; }
+.key b { font-weight: 500; font-size: calc(var(--kh) * .5); line-height: 1; text-align: right; }
+.key i { font-style: normal; font-size: clamp(13px, 1.7vw, 22px); line-height: 1.1; }
+.key:last-child b { text-align: left; }
+.pressed .key { transform: translateY(var(--d)); box-shadow: inset 0 calc(var(--d) * -.5) 0 #d8cfcf, 0 0 0 var(--deep), 0 2px 4px rgba(70, 8, 4, .4); }
+/* His feet rest on the V key's top edge; he rides it down when it's pressed. */
+.ninja { position: absolute; right: calc(var(--k) * .02); bottom: calc(var(--kh) * .86); height: calc(var(--kh) * .66); width: auto; pointer-events: none; transition: transform .09s; }
+.pressed .ninja { transform: translateY(calc(var(--kh) * .06)); }
+
+.pitch { display: grid; grid-template-columns: 1.12fr 1fr; gap: 32px 56px; align-items: center; padding-block: clamp(44px, 7vh, 72px) clamp(56px, 8vh, 88px); }
+h1 { font-size: clamp(36px, 4.7vw, 58px); }
+.pitch p { font-size: 20px; margin-top: 18px; max-width: 46ch; }
+.pitch .get { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 26px; font-size: 17px; }
+
+/* ── Chat box ── */
+.chat { position: relative; background: #fff; color: var(--ink); border-radius: 22px; padding: 18px; min-height: 212px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
+.chat p, .pitch .chat p { margin: 0; font-size: 18px; padding-right: 52px; }
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.shots svg { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 8%; box-shadow: 0 0 0 1.5px #d9d3d6; }
+.send { position: absolute; right: 14px; bottom: 14px; width: 38px; height: 38px; border-radius: 50%; background: var(--navy); display: grid; place-items: center; }
+.send svg { width: 22px; }
+
+/* ── White: one or five ── */
+.how { background: #fff; color: var(--ink); padding-block: clamp(64px, 9vw, 104px); }
+.lead { font-size: 20px; margin-top: 14px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 40px; }
+.pair figure { background: var(--blush); border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 22px; }
+.pair .chat { flex: 1; min-height: 190px; }
+.pair .shots { grid-template-columns: repeat(5, 1fr); }
+.pair .shots svg { min-width: 0; }
+figcaption { display: flex; align-items: center; gap: 8px; }
+figcaption span { white-space: nowrap; margin-left: 10px; font-weight: 700; font-size: 20px; }
+kbd { display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 10px; background: #fff; color: var(--ink); box-shadow: inset 0 -4px 0 #d8cfcf, 0 3px 0 var(--deep); font: 500 21px/1 "Red Hat Display", system-ui, sans-serif; }
+.notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px 40px; margin-top: 64px; }
+.notes h3 { margin: 22px 0 6px; }
+.toast { display: inline-flex; align-items: center; gap: 10px; height: 68px; padding: 0 16px 0 12px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.toast svg { width: 60px; height: 45px; }
+.toast kbd { width: 38px; height: 38px; font-size: 18px; box-shadow: inset 0 -3px 0 #d8cfcf; }
+.toast em { font-style: normal; font-weight: 500; opacity: .75; margin-left: 6px; }
+
+/* ── Blush: hiding behind a key ── */
+.gone { background: var(--blush); color: var(--ink); overflow: hidden; }
+.gone .wrap { display: grid; grid-template-columns: 1fr 1.15fr; gap: 32px 64px; align-items: center; }
+.gone p { margin-top: 16px; max-width: 52ch; }
+.gone .wrap > div:last-child { padding-block: clamp(56px, 8vw, 96px); }
+.hide { position: relative; align-self: end; height: 340px; }
+.hide img { position: absolute; left: 50%; bottom: -34px; width: 330px; height: auto; transform: translateX(-54%); }
+.hide .key { --kh: 200px; position: absolute; inset: auto 0 -40px; margin: auto; width: min(100%, 400px); }
+
+.creed { padding-block: clamp(64px, 9vw, 104px); }
+.creed p { margin-top: 26px; font-size: clamp(20px, 2.5vw, 30px); line-height: 1.5; font-weight: 700; }
+
+footer { background: var(--ink); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; padding-block: 48px; }
+footer p { max-width: 48ch; }
+
+@media (max-width: 960px) { .notes { gap: 36px 24px; } .toast { padding: 0 12px 0 10px; gap: 8px; font-size: 16px; } .toast kbd { width: 34px; height: 34px; } }
+@media (max-width: 760px) {
+  .pitch, .pair, .notes, .gone .wrap { grid-template-columns: 1fr; }
+  .stage { padding-top: calc(var(--kh) * .95); }
+  .ninja { height: calc(var(--kh) * 1.08); right: 0; }
+  .pair figure { padding: 18px; }
+  .chat, .pair .chat { min-height: 0; }
+  figcaption span { font-size: 18px; margin-left: 6px; }
+  .gone .wrap > div:last-child { order: -1; padding-bottom: 0; }
+  .hide { height: 380px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
