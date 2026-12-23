@@ -39,11 +39,16 @@ It's early days. If something feels off, [tell me](https://github.com/cesarnml/n
 **Why does macOS warn me about it?**
 To paste for you, NinjaClipy needs a permission macOS describes as controlling your Mac. Window managers and clipboard apps ask for the same one. NinjaClipy uses it to press Paste, right after you press the shortcut, and to find the text box you're in so its popups show up there. It opens the right page and shows you where to click, and you can take the permission back any time.
 
+macOS's warning lists what an app with this permission could do. NinjaClipy doesn't record your screen, your sound or what you type, and never will. Your screenshots stay on your Mac until you paste them somewhere.
+
 **Can I use it without that?**
 Yes. Option + Command + V gets the batch ready, then you press Command + V yourself.
 
 **Which screenshots does it pick up?**
 The ones you copy. On a Mac with standard settings that's Control + Shift + Command + 4 for a selection and Control + Shift + Command + 3 for the whole screen; Settings shows yours. Screenshots saved as files are left alone.
+
+**Can I choose which shots to paste?**
+Yes. Press Control + Option + Command + V, or choose Show Shelf from the menu bar icon, to see everything you copied in the last 24 hours. Click the ones you want, then press Option + Command + V in your chat. You can also drag them out, or delete them.
 
 **Does it work with Antigravity?**
 Yes. Antigravity keeps only the first picture of a paste, so NinjaClipy pastes them one after another. You still press the keys once.

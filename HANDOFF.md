@@ -1,6 +1,13 @@
-# NinjaClipy handoff (2026-12-23, 0.6.0)
+# NinjaClipy handoff (2026-12-23, 0.7.0)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
+
+## What changed in 0.7.0
+- **Shelf window** (`ShelfWindow.swift`): every shot from the last 24 hours, newest first. Clicking picks what the next `⌥⌘V` pastes, saved as you click. Filters: not used yet, taken in, pasted into. Space or a popup's picture enlarges; delete one, the picked ones or all (replaces Clear Shelf). Opens with `⌃⌥⌘V` (editable, removable) or from the menu.
+- **The bundle is a saved list** (`Shelf.bundle`, `pasted`), no longer "every shot not pasted yet". A copy after a paste starts a new one; a copy into an unpasted one joins it. A 0.6 `shelf.json` is read into it.
+- **Popups:** the ninja (`assets/NinjaPeek`, cropped from `site/ninja.webp`) looks over the card's top edge. One popup glides to the next in 0.15 s. Clicking him does nothing yet; opening the shelf was suggested.
+- **Appearance** setting: same as the Mac, light or dark (`Prefs.look`).
+- The permission card answers macOS's warning: no recording of screen, sound or typing, now or ever.
 
 ## What changed in 0.6.0
 - **No screenshot keys of our own.** `⌥⌘3`/`⌥⌘4` and the Screen Recording permission are gone: they duplicated macOS's. NinjaClipy keeps whatever image is copied, by any shortcut. Settings and Welcome show the Mac's own copy shortcuts, read only.
@@ -13,7 +20,6 @@ Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`
 
 ## Decided with the user (2026-12-23)
 - One active bundle. After a paste it can be pasted again anywhere; the next copy starts a new one.
-- Next: a **shelf window**. Large pictures, newest first; clicking picks what the next `⌥⌘V` pastes, saved as you click; stays open until closed. Filters: taken in, pasted into, not used yet. Delete one or all (replaces Clear Shelf). Clicking a popup's picture opens it. Its own shortcut. No text search for now.
 - Works in every app; designed and tested for agents and Finder.
 - Later, small: an About item.
 
