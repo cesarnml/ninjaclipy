@@ -23,9 +23,9 @@ rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Co
 MIN=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' Info.plist)
 pids=()
 for arch in arm64 x86_64; do
-  swiftc -O -swift-version 5 -target "$arch-apple-macos$MIN" -F "$SPARKLE" -framework Sparkle \
+  swiftc -O -wmo -swift-version 5 -target "$arch-apple-macos$MIN" -F "$SPARKLE" -framework Sparkle \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-    Sources/main.swift -o "build/NinjaClipy-$arch" & pids+=($!)
+    Sources/*.swift -o "build/NinjaClipy-$arch" & pids+=($!)
 done
 for p in "${pids[@]}"; do wait "$p"; done
 lipo -create build/NinjaClipy-arm64 build/NinjaClipy-x86_64 -output "$APP/Contents/MacOS/NinjaClipy"
