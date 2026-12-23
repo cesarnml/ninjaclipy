@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-23, 0.5.0 beta)
+# NinjaClipy handoff (2026-12-23, 0.5.0)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/main.swift` (one file).
 
@@ -14,11 +14,10 @@ Pick up from here in a fresh session. Read this, then `README.md` and `Sources/m
 - Shots are named like macOS names them.
 
 ## Not yet verified in 0.5.0
-The Mac was locked while this was built, so none of these ran for real:
-- One-press paste into Claude, Codex, ChatGPT and Finder, with one shot and with several, and the clipboard going back.
+The Mac was locked while this was built, so these have not been checked:
+- One-press paste into Codex and ChatGPT, and the clipboard going back. (Cesar confirmed one-press paste in Claude and Finder on 2026-12-23.)
 - The toasts and preview on screen, and the guide over System Settings, including the last step on 27.3 (the wording comes from macOS's own text; the click-through wasn't seen).
 - Pasting with a single-app grant on 27.3.
-When they pass: `./release.sh --promote`, and drop "beta" from `README.md` and `site/index.html`.
 
 ## The app before 0.5.0
 Where this differs from the section above, the section above is right.

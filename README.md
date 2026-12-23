@@ -1,7 +1,7 @@
 <p align="center"><a href="https://ninjaclipy.vercel.app"><img src="site/og.jpg" width="720" alt="NinjaClipy: take a few screenshots, paste them all at once"></a></p>
 
 <p align="center">
-  <a href="https://github.com/cesarnml/ninjaclipy/releases/download/v0.5.0/NinjaClipy.dmg"><b>Download for Mac</b></a>
+  <a href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg"><b>Download for Mac</b></a>
   &nbsp;·&nbsp; <a href="https://ninjaclipy.vercel.app">Website</a>
   &nbsp;·&nbsp; Free, macOS 13 or later
 </p>
@@ -22,7 +22,7 @@ Want to keep them? Open a folder in Finder and press the same keys.
 
 ## Install
 
-[Download NinjaClipy](https://github.com/cesarnml/ninjaclipy/releases/download/v0.5.0/NinjaClipy.dmg), open it, and drag the ninja to Applications.
+[Download NinjaClipy](https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg), open it, and drag the ninja to Applications.
 
 Or with Homebrew:
 
@@ -30,7 +30,7 @@ Or with Homebrew:
 brew install --cask cesarnml/ninjaclipy/ninjaclipy
 ```
 
-It's a beta. If something feels off, [tell me](https://github.com/cesarnml/ninjaclipy/issues).
+It's early days. If something feels off, [tell me](https://github.com/cesarnml/ninjaclipy/issues).
 
 ## Questions
 
