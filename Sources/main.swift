@@ -1,7 +1,9 @@
 import AppKit
+import SwiftUI
 import Carbon.HIToolbox
 import ServiceManagement
 import Sparkle
+import UniformTypeIdentifiers
 
 // NinjaClipy: copy screenshots as you go, then paste them all at once with ⌥⌘V.
 // Every copied image lands on a private "shelf" (the app's own folder). Shots copied since
@@ -41,10 +43,10 @@ enum Prefs {
         get { Set(d.stringArray(forKey: "ignored") ?? ["com.apple.dt.Xcode"]) }
         set { d.set(Array(newValue).sorted(), forKey: "ignored") }
     }
-    /// Press ⌘V for the user after staging a batch. Needs Accessibility, so it's off until asked for.
-    static var autoPaste: Bool {
-        get { d.bool(forKey: "autoPaste") }
-        set { d.set(newValue, forKey: "autoPaste") }
+    /// Show what's ready when you switch to an AI app, once per batch.
+    static var preview: Bool {
+        get { d.object(forKey: "preview") as? Bool ?? true }
+        set { d.set(newValue, forKey: "preview") }
     }
     static var askedScreenRecording: Bool {
         get { d.bool(forKey: "askedScreenRecording") }
@@ -58,6 +60,18 @@ enum Prefs {
         get { d.object(forKey: "screenshotKeys") as? Bool ?? true }
         set { d.set(newValue, forKey: "screenshotKeys") }
     }
+}
+
+/// Apps whose prompt box is where a batch usually goes: the preview shows up on switching to them.
+let agentApps: Set<String> = [
+    "com.anthropic.claudefordesktop", "com.openai.codex", "com.openai.chat", "com.google.antigravity",
+]
+
+/// 0.5 changed how Finder is handled, so an old "step aside in Finder" would only switch pasting off there.
+func migratePrefs() {
+    guard !Prefs.d.bool(forKey: "migrated05") else { return }
+    Prefs.d.set(true, forKey: "migrated05")
+    if Prefs.d.object(forKey: "ignored") != nil { Prefs.ignored.remove("com.apple.finder") }
 }
 
 // MARK: - What counts as a shot
@@ -81,17 +95,30 @@ struct Shot: Codable, Equatable {
     let date: Date
     var pastedAt: Date?
     let bytes: Int
-    var file: String { id + ".png" }
+    var name: String?  // absent on shots kept by 0.4 and earlier
+    var file: String { name ?? id + ".png" }
+}
+
+/// Named as macOS names its own screenshots, so a pasted file says what it is.
+func shotName(_ date: Date, taken: Set<String>) -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+    let base = "Screenshot " + f.string(from: date)
+    var name = base + ".png", n = 2
+    while taken.contains(name) { name = "\(base) (\(n)).png"; n += 1 }
+    return name
 }
 
 final class Shelf {
     let dir: URL
     private(set) var shots: [Shot] = []        // oldest first
     private(set) var lastBatch: [String] = []  // ids of the batch pasted last, for pasting it again
+    private(set) var lastApp: String?          // where it went
     private var lastData: Data?                // skips the same image copied twice in a row
     private let fm = FileManager.default
 
-    private struct Index: Codable { var shots: [Shot]; var lastBatch: [String] }
+    private struct Index: Codable { var shots: [Shot]; var lastBatch: [String]; var lastApp: String? }
     private var indexURL: URL { dir.appendingPathComponent("shelf.json") }
 
     init(dir: URL) {
@@ -108,6 +135,7 @@ final class Shelf {
         if let d = try? Data(contentsOf: indexURL), let idx = try? JSONDecoder().decode(Index.self, from: d) {
             shots = idx.shots.filter { fm.fileExists(atPath: url($0).path) }
             lastBatch = idx.lastBatch
+            lastApp = idx.lastApp
         }
         // A file the index doesn't know about is left over from a crash: remove it.
         let known = Set(shots.map(\.file))
@@ -118,7 +146,7 @@ final class Shelf {
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(Index(shots: shots, lastBatch: lastBatch)) {
+        if let d = try? JSONEncoder().encode(Index(shots: shots, lastBatch: lastBatch, lastApp: lastApp)) {
             try? d.write(to: indexURL, options: .atomic)
         }
     }
@@ -132,7 +160,7 @@ final class Shelf {
     func add(_ png: Data, now: Date = Date()) -> Shot? {
         guard !png.isEmpty, png.count <= maxShotBytes, png != lastData else { return nil }
         let id = "\(Int(now.timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(6))"
-        let shot = Shot(id: id, date: now, pastedAt: nil, bytes: png.count)
+        let shot = Shot(id: id, date: now, pastedAt: nil, bytes: png.count, name: shotName(now, taken: Set(shots.map(\.file))))
         do { try png.write(to: url(shot), options: .atomic) } catch { return nil }
         lastData = png
         shots.append(shot)
@@ -172,23 +200,37 @@ final class Shelf {
     /// Something other than an image was copied: copying the last image again is deliberate.
     func forgetLast() { lastData = nil }
 
-    /// The shots to paste, oldest first. The fresh batch if there is one (it's marked pasted);
-    /// otherwise the last pasted batch again. `again` says which.
-    func takeBatch(now: Date = Date()) -> (shots: [Shot], again: Bool) {
+    /// What the shortcut would paste now, oldest first: the fresh batch, or the last one again.
+    var next: (shots: [Shot], again: Bool) {
         let fresh = batch
-        if !fresh.isEmpty {
-            let ids = Set(fresh.map(\.id))
+        return fresh.isEmpty ? (lastBatch.compactMap { id in shots.first { $0.id == id } }, true) : (fresh, false)
+    }
+
+    /// Pasting it again where it just went is a slip far more often than a wish.
+    func isRepeat(in app: String?) -> Bool { batch.isEmpty && !next.shots.isEmpty && app != nil && app == lastApp }
+
+    /// The paste didn't go through after all: trying again isn't a repeat.
+    func forgetWhere() { lastApp = nil; save() }
+
+    /// Takes what `next` says, marking a fresh batch pasted.
+    func takeBatch(for app: String? = nil, now: Date = Date()) -> (shots: [Shot], again: Bool) {
+        let (out, again) = next
+        guard !out.isEmpty else { return (out, again) }
+        if !again {
+            let ids = Set(out.map(\.id))
             for i in shots.indices where ids.contains(shots[i].id) { shots[i].pastedAt = now }
-            lastBatch = fresh.map(\.id)
+            lastBatch = out.map(\.id)
             lastData = nil  // after a paste, copying the same picture again starts a new batch
-            save()
-            return (fresh, false)
         }
-        return (lastBatch.compactMap { id in shots.first { $0.id == id } }, true)
+        lastApp = app
+        save()
+        return (out, again)
     }
 }
 
 func shelfDir() -> URL {
+    // Dev check: a shelf of its own, so trying things out leaves the real one alone.
+    if let p = ProcessInfo.processInfo.environment["NINJACLIPY_SHELF"] { return URL(fileURLWithPath: p, isDirectory: true) }
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     return base.appendingPathComponent("NinjaClipy/Shelf", isDirectory: true)
 }
@@ -205,14 +247,22 @@ final class Toast: NSObject {
     private var onDrop: (() -> Void)?
     private var generation = 0  // a fade-out from an older toast must not hide a newer one
 
-    func show(image: NSImage? = nil, text: String, onDrop: (() -> Void)? = nil) {
+    private var onAction: (() -> Void)?
+    private(set) var isPreview = false
+
+    /// `images` are drawn in a row (a preview of the batch); one image fills the width.
+    func show(images: [NSImage] = [], more: Int = 0, text: String, detail: String? = nil, preview: Bool = false,
+              seconds: Double? = nil, action: (title: String, run: () -> Void)? = nil, onDrop: (() -> Void)? = nil) {
         self.onDrop = onDrop
-        let w: CGFloat = 240, pad: CGFloat = 10, labelH: CGFloat = 18
+        onAction = action?.run
+        isPreview = preview
+        let w: CGFloat = images.count > 1 || detail != nil ? 320 : 240, pad: CGFloat = 10, labelH: CGFloat = 18
         var thumbH: CGFloat = 0
-        if let image, image.size.width > 0 {
-            thumbH = min(150, (w - 2 * pad) * image.size.height / image.size.width)
-        }
-        let h = pad + labelH + pad + (thumbH > 0 ? thumbH + 8 : 0)
+        if images.count > 1 { thumbH = 64 }
+        else if let i = images.first, i.size.width > 0 { thumbH = min(150, (w - 2 * pad) * i.size.height / i.size.width) }
+        let detailH: CGFloat = detail == nil ? 0 : 32
+        let actionH: CGFloat = action == nil ? 0 : 30
+        let h = pad + actionH + detailH + labelH + pad + (thumbH > 0 ? thumbH + 8 : 0)
 
         let fx = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: w, height: h))
         fx.material = .hudWindow
@@ -225,17 +275,45 @@ final class Toast: NSObject {
         let label = NSTextField(labelWithString: text)
         label.font = .systemFont(ofSize: 12, weight: .medium)
         label.lineBreakMode = .byTruncatingTail
-        label.frame = NSRect(x: pad, y: pad, width: w - 2 * pad, height: labelH)
+        label.frame = NSRect(x: pad, y: pad + actionH + detailH, width: w - 2 * pad, height: labelH)
         fx.addSubview(label)
+        if let detail {
+            let d = NSTextField(wrappingLabelWithString: detail)
+            d.font = .systemFont(ofSize: 11)
+            d.textColor = .secondaryLabelColor
+            d.frame = NSRect(x: pad, y: pad + actionH, width: w - 2 * pad, height: detailH - 2)
+            fx.addSubview(d)
+        }
+        if let action {
+            let b = NSButton(title: action.title, target: self, action: #selector(actionTapped))
+            b.bezelStyle = .rounded
+            b.controlSize = .small
+            b.font = .systemFont(ofSize: 11)
+            b.sizeToFit()
+            b.frame.origin = NSPoint(x: pad - 4, y: pad - 2)
+            fx.addSubview(b)
+        }
 
-        if let image, thumbH > 0 {
-            let iv = NSImageView(frame: NSRect(x: pad, y: pad + labelH + 8, width: w - 2 * pad, height: thumbH))
-            iv.image = image
-            iv.imageScaling = .scaleProportionallyUpOrDown
-            iv.wantsLayer = true
-            iv.layer?.cornerRadius = 6
-            iv.layer?.masksToBounds = true
-            fx.addSubview(iv)
+        if thumbH > 0 {
+            let gap: CGFloat = 6, n = CGFloat(images.count + (more > 0 ? 1 : 0))
+            let tw = (w - 2 * pad - gap * (n - 1)) / n
+            for (i, image) in images.enumerated() {
+                let iv = NSImageView(frame: NSRect(x: pad + CGFloat(i) * (tw + gap), y: h - pad - thumbH, width: tw, height: thumbH))
+                iv.image = image
+                iv.imageScaling = .scaleProportionallyUpOrDown
+                iv.wantsLayer = true
+                iv.layer?.cornerRadius = 6
+                iv.layer?.masksToBounds = true
+                fx.addSubview(iv)
+            }
+            if more > 0 {
+                let m = NSTextField(labelWithString: "+\(more)")
+                m.alignment = .center
+                m.font = .systemFont(ofSize: 15, weight: .semibold)
+                m.textColor = .secondaryLabelColor
+                m.frame = NSRect(x: w - pad - tw, y: h - pad - thumbH / 2 - 10, width: tw, height: 20)
+                fx.addSubview(m)
+            }
         }
         if onDrop != nil {
             let b = NSButton(frame: NSRect(x: w - 32, y: h - 32, width: 24, height: 24))
@@ -260,7 +338,7 @@ final class Toast: NSObject {
         generation += 1
         p.alphaValue = 1
         p.orderFrontRegardless()
-        scheduleHide(after: onDrop != nil ? 3.5 : 2.2)
+        scheduleHide(after: seconds ?? (action != nil ? 6 : onDrop != nil ? 3.5 : 2.2))
     }
 
     private func makePanel() -> NSPanel {
@@ -309,6 +387,12 @@ final class Toast: NSObject {
         panel?.orderOut(nil)
     }
 
+    @objc private func actionTapped() {
+        let run = onAction
+        hideNow()
+        run?()
+    }
+
     @objc private func dropTapped() {
         let action = onDrop
         onDrop = nil
@@ -330,6 +414,401 @@ func postCmdV() {
     }
 }
 
+/// macOS's permission to press Paste. From 27.3 it can cover the whole Mac or chosen apps only.
+enum PastePermission {
+    static var forEverything: Bool {
+        if #available(macOS 27.3, *) { return check([kAXTrustedCheckTargetAllApplications as String], ask: false) }
+        return AXIsProcessTrusted()
+    }
+
+    /// Allowed for the whole Mac or for at least one app: set up, as far as you're concerned.
+    static var any: Bool { AXIsProcessTrusted() }
+
+    static func covers(_ app: String) -> Bool {
+        if #available(macOS 27.3, *) { return forEverything || check([app], ask: false) }
+        return AXIsProcessTrusted()
+    }
+
+    /// Asks macOS, which also lists NinjaClipy in System Settings, ready to be allowed.
+    static func ask() {
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+    }
+
+    @available(macOS 27.3, *)
+    private static func check(_ apps: [String], ask: Bool) -> Bool {
+        AXIsProcessTrustedWithOptions([
+            kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: ask,
+            kAXTrustedCheckOptionTargetBundleIdentifier as String: apps as CFArray,
+        ] as CFDictionary)
+    }
+}
+
+/// Chooses Paste (⌘V) in an app's own menu bar. Works where macOS allows that one app but not key presses.
+func pressPasteMenu(pid: pid_t) -> Bool {
+    func get(_ e: AXUIElement, _ k: String) -> AnyObject? {
+        var v: AnyObject?
+        return AXUIElementCopyAttributeValue(e, k as CFString, &v) == .success ? v : nil
+    }
+    func kids(_ e: AXUIElement) -> [AXUIElement] { get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+    let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(app, 1)
+    guard let bar = get(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return false }
+    for top in kids(bar as! AXUIElement) {
+        for item in kids(top).flatMap(kids) where get(item, kAXMenuItemCmdCharAttribute) as? String == "V"
+            && (get(item, kAXMenuItemCmdModifiersAttribute) as? Int ?? 0) == 0 {
+            return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+        }
+    }
+    return false
+}
+
+// MARK: - Clipboard
+
+/// What was on the clipboard before a batch went through it, to put back afterwards.
+struct ClipboardCopy {
+    private var items: [[(NSPasteboard.PasteboardType, Data)]] = []
+
+    /// nil when it can't be kept whole (too big): better the batch stays than half of what was there.
+    init?(_ pb: NSPasteboard, limit: Int = 100 * 1024 * 1024) {
+        var total = 0
+        for item in pb.pasteboardItems ?? [] {
+            var one: [(NSPasteboard.PasteboardType, Data)] = []
+            let types = item.types
+            for t in types {
+                // A screenshot offers itself in a dozen formats, made on request: its PNG is enough.
+                if types.contains(.png), t != .png, imageLike(t) { continue }
+                guard let d = item.data(forType: t) else { continue }
+                total += d.count
+                if total > limit { return nil }
+                one.append((t, d))
+            }
+            if !one.isEmpty { items.append(one) }
+        }
+    }
+
+    private func imageLike(_ t: NSPasteboard.PasteboardType) -> Bool {
+        UTType(t.rawValue)?.conforms(to: .image) ?? false
+    }
+
+    func restore(to pb: NSPasteboard) {
+        pb.clearContents()
+        pb.writeObjects(items.map { one in
+            let i = NSPasteboardItem()
+            for (t, d) in one { i.setData(d, forType: t) }
+            return i
+        })
+    }
+}
+
+// MARK: - The Mac's own screenshot keys
+
+/// What macOS's screenshot shortcuts are set to now. Read only: macOS gives apps no way to change them.
+enum MacKeys {
+    static let rows: [(id: String, name: String, fallback: String)] = [
+        ("31", "Copy a selection", "⌃⇧⌘4"), ("29", "Copy the whole screen", "⌃⇧⌘3"),
+        ("30", "Save a selection as a file", "⇧⌘4"), ("28", "Save the whole screen as a file", "⇧⌘3"),
+    ]
+
+    static func current() -> [(name: String, keys: String)] {
+        CFPreferencesAppSynchronize("com.apple.symbolichotkeys" as CFString)
+        let all = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString) as? [String: Any]
+        return rows.map { ($0.name, describe(all?[$0.id] as? [String: Any]) ?? $0.fallback) }
+    }
+
+    /// nil when the entry says nothing (never changed: the default stands).
+    static func describe(_ e: [String: Any]?) -> String? {
+        guard let e else { return nil }
+        if (e["enabled"] as? NSNumber)?.boolValue == false { return "Off" }
+        guard let p = (e["value"] as? [String: Any])?["parameters"] as? [NSNumber], p.count == 3 else { return nil }
+        let m = p[2].intValue
+        var out = ""
+        for (bit, sign) in [(18, "⌃"), (19, "⌥"), (17, "⇧"), (20, "⌘")] where m & (1 << bit) != 0 { out += sign }
+        let digits = [18: "1", 19: "2", 20: "3", 21: "4", 23: "5", 22: "6"]
+        if let d = digits[p[1].intValue] { return out + d }
+        guard let u = UnicodeScalar(p[0].intValue), p[0].intValue > 32, p[0].intValue < 127 else { return out + "key \(p[1])" }
+        return out + String(Character(u)).uppercased()
+    }
+
+    static func openSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts")!)
+    }
+}
+
+// MARK: - Guide
+
+/// Walks you through a macOS permission: opens the exact page, outlines the part of the System
+/// Settings window to use, and keeps a card beside it saying what to click. Goes when it's done.
+/// It follows the window by its frame alone, which needs no permission.
+final class Guide {
+    enum Kind { case paste, screen }
+    private var card: NSPanel?
+    private var ring: NSPanel?
+    private var timer: Timer?
+    private var kind = Kind.paste
+    private var missing = 0
+    private var started = Date()
+    var onDone: ((Kind) -> Void)?
+
+    static func isGranted(_ k: Kind) -> Bool { k == .paste ? PastePermission.any : CGPreflightScreenCaptureAccess() }
+
+    /// 27.3 replaced the switches on this page with a list and a + button.
+    static var hasPlusList: Bool { if #available(macOS 27.3, *) { return true }; return false }
+
+    static func steps(_ k: Kind) -> [String] {
+        if k == .paste && hasPlusList {
+            return ["Click the small + under the list. Scroll down if you can't see it.",
+                    "Choose NinjaClipy. If it isn't offered, click Choose App… and pick it from Applications.",
+                    "Allow it, then confirm with Touch ID or your password."]
+        }
+        return ["Find NinjaClipy in the list.", "Turn on the switch beside it.",
+                k == .screen ? "If macOS offers Quit & Reopen, click it. If not, restart NinjaClipy." : "Confirm with Touch ID or your password."]
+    }
+
+    func start(_ k: Kind) {
+        stop()
+        kind = k
+        missing = 0
+        started = Date()
+        if k == .paste { PastePermission.ask() } else { CGRequestScreenCaptureAccess() }
+        let page = k == .paste ? "Privacy_Accessibility" : "Privacy_ScreenCapture"
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?\(page)")!)
+        let t = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.tick() }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    func stop() {
+        timer?.invalidate(); timer = nil
+        card?.orderOut(nil); ring?.orderOut(nil)
+        card = nil; ring = nil
+    }
+
+    private func tick() {
+        if Guide.isGranted(kind) { stop(); onDone?(kind); return }
+        if Date().timeIntervalSince(started) > 600 { stop(); return }
+        guard Guide.settingsInFront, let f = Guide.settingsFrame() else {
+            card?.orderOut(nil); ring?.orderOut(nil)
+            missing += 1
+            if missing > 240 { stop() }  // a minute without System Settings: they moved on
+            return
+        }
+        missing = 0
+        // The page is everything right of the sidebar, below the title bar.
+        let side: CGFloat = min(232, f.width * 0.35)
+        let page = NSRect(x: f.minX + side + 8, y: f.minY + 8, width: f.width - side - 16, height: f.height - 62)
+        place(&ring, page.insetBy(dx: -3, dy: -3)) { NSHostingView(rootView: RingView()) }
+        ring?.ignoresMouseEvents = true
+        let size = GuideCard.size(kind)
+        let vis = (NSScreen.screens.first { $0.frame.intersects(f) } ?? NSScreen.main)?.visibleFrame ?? f
+        // Beside the window where there's room; otherwise over its sidebar, which isn't needed here.
+        var x = f.minX - size.width - 12
+        if x < vis.minX { x = f.maxX + 12 }
+        if x + size.width > vis.maxX { x = max(vis.minX, f.minX + side - size.width + 8) }
+        let y = min(max(f.midY - size.height / 2, vis.minY), vis.maxY - size.height)
+        let k = kind
+        place(&card, NSRect(origin: NSPoint(x: x, y: y), size: size)) {
+            NSHostingView(rootView: GuideCard(kind: k, close: { [weak self] in self?.stop() }))
+        }
+    }
+
+    private func place(_ panel: inout NSPanel?, _ frame: NSRect, _ content: () -> NSView) {
+        if panel == nil {
+            let p = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            p.level = .floating
+            p.isOpaque = false
+            p.backgroundColor = .clear
+            p.hasShadow = false
+            p.hidesOnDeactivate = false
+            p.isReleasedWhenClosed = false
+            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            p.contentView = content()
+            panel = p
+        }
+        if panel?.frame != frame { panel?.setFrame(frame, display: true) }
+        if panel?.isVisible == false { panel?.orderFrontRegardless() }
+    }
+
+    /// False once you've gone to another app: the guide waits out of the way. macOS's own password
+    /// and permission boxes aren't regular apps, so it stays put for those.
+    private static var settingsInFront: Bool {
+        guard let a = NSWorkspace.shared.frontmostApplication, a.activationPolicy == .regular else { return true }
+        return a.bundleIdentifier == "com.apple.systempreferences"
+    }
+
+    /// The System Settings window, in AppKit's coordinates. Bounds are readable without Screen Recording.
+    static func settingsFrame() -> NSRect? {
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first,
+              !app.isHidden,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return nil }
+        let frames = list.compactMap { w -> CGRect? in
+            guard w[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier, w[kCGWindowLayer as String] as? Int == 0,
+                  let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b),
+                  r.width > 600, r.height > 400 else { return nil }
+            return r
+        }
+        // A file picker on top is wider than tall; the settings window is the tallest.
+        guard let r = frames.max(by: { $0.height < $1.height }), let main = NSScreen.screens.first else { return nil }
+        return NSRect(x: r.minX, y: main.frame.maxY - r.maxY, width: r.width, height: r.height)
+    }
+}
+
+struct RingView: View {
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        RoundedRectangle(cornerRadius: 14).strokeBorder(Color.orange, lineWidth: 3)
+            .opacity(on || still ? 1 : 0.35)
+            .onAppear { if !still { withAnimation(.easeInOut(duration: 0.8).repeatForever()) { on = true } } }
+    }
+}
+
+struct GuideCard: View {
+    let kind: Guide.Kind
+    let close: () -> Void
+    static func size(_ k: Guide.Kind) -> NSSize { NSSize(width: 300, height: k == .paste ? 318 : 230) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 40, height: 40)
+                Text(kind == .paste ? "Let NinjaClipy paste" : "Let NinjaClipy take screenshots").font(.headline)
+                Spacer(minLength: 0)
+                Button(action: close) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    .buttonStyle(.plain).help("Close this guide")
+            }
+            ForEach(Array(Guide.steps(kind).enumerated()), id: \.offset) { i, step in
+                HStack(alignment: .top, spacing: 8) {
+                    Text("\(i + 1)").font(.caption.bold()).foregroundStyle(.white)
+                        .frame(width: 20, height: 20).background(Circle().fill(.orange))
+                    Text(step).font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if kind == .paste && Guide.hasPlusList {
+                HStack(spacing: 9) {  // what to look for
+                    Image(systemName: "plus").padding(5).overlay(Circle().strokeBorder(.orange, lineWidth: 2))
+                    Image(systemName: "minus").foregroundStyle(.tertiary)
+                    Spacer()
+                }
+                .font(.caption.bold()).padding(4)
+                .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary))
+            }
+            Text(kind == .paste
+                 ? "macOS warns about every app here the same way. NinjaClipy uses it for one thing: pressing Paste after you press ⌥⌘V. Remove it here any time."
+                 : "NinjaClipy captures only when you press its keys, and never records audio.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(width: 300, height: Self.size(kind).height, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 16).fill(.regularMaterial))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.orange.opacity(0.6)))
+    }
+}
+
+// MARK: - Settings window
+
+final class SettingsModel: ObservableObject {
+    @Published var tick = 0  // bumped each second while the window is open, so permissions stay current
+    func refresh() { tick += 1 }
+}
+
+struct SettingsView: View {
+    @ObservedObject var model: SettingsModel
+    weak var app: AppDelegate?
+
+    private func bind(_ get: @escaping () -> Bool, _ set: @escaping (Bool) -> Void) -> Binding<Bool> {
+        Binding(get: get, set: { set($0); model.refresh() })
+    }
+
+    private func name(_ bid: String) -> String {
+        guard let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bid) else { return bid }
+        return FileManager.default.displayName(atPath: u.path).replacingOccurrences(of: ".app", with: "")
+    }
+
+    var body: some View {
+        let _ = model.tick
+        Form {
+            Section("Pasting") {
+                permission("Paste with one press of ⌥⌘V", ok: PastePermission.any) { app?.guide.start(.paste) }
+                Toggle("Show what's ready when I switch to an AI app", isOn: bind({ Prefs.preview }, { Prefs.preview = $0 }))
+                Text("Hold ⌥⌘ in any app to see what the next paste holds.").font(.callout).foregroundStyle(.secondary)
+            }
+            Section("Screenshot keys") {
+                Toggle("Use ⌥⌘4 for a selection and ⌥⌘3 for the whole screen",
+                       isOn: bind({ Prefs.screenshotKeys }, { Prefs.screenshotKeys = $0; app?.refreshHotKeys() }))
+                if Prefs.screenshotKeys {
+                    permission("Take screenshots with those keys", ok: CGPreflightScreenCaptureAccess()) { app?.guide.start(.screen) }
+                }
+            }
+            Section {
+                ForEach(MacKeys.current(), id: \.name) { row in LabeledContent(row.name, value: row.keys) }
+                Button("Change in System Settings…") { MacKeys.openSettings() }
+            } header: { Text("Your Mac's own screenshot keys") } footer: {
+                Text("NinjaClipy keeps the copied ones and ignores the ones saved as files. To copy with the easier keys, swap them: Keyboard Shortcuts…, then Screenshots.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Section {
+                ForEach(Prefs.ignored.sorted(), id: \.self) { bid in
+                    LabeledContent(name(bid)) { Button("Remove") { Prefs.ignored.remove(bid); app?.refreshHotKeys(); model.refresh() } }
+                }
+                Menu("Add an app") {
+                    ForEach(NSWorkspace.shared.runningApplications.filter {
+                        $0.activationPolicy == .regular && $0.bundleIdentifier != nil && !Prefs.ignored.contains($0.bundleIdentifier!)
+                    }, id: \.processIdentifier) { a in
+                        Button(a.localizedName ?? a.bundleIdentifier!) {
+                            Prefs.ignored.insert(a.bundleIdentifier!); app?.refreshHotKeys(); model.refresh()
+                        }
+                    }
+                }.fixedSize()
+            } header: { Text("Leave the keys alone in") } footer: {
+                Text("For apps that use ⌥⌘V, ⌥⌘3 or ⌥⌘4 themselves.").font(.callout).foregroundStyle(.secondary)
+            }
+            Section("General") {
+                Toggle("Open at login", isOn: bind({ SMAppService.mainApp.status == .enabled }, { app?.setLogin($0) }))
+                Toggle("Look for updates daily", isOn: bind({ app?.updates.automatic ?? false }, { app?.updates.automatic = $0 }))
+                Button("Check for Updates…") { app?.updates.check() }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 500, height: 640)
+    }
+
+    @ViewBuilder private func permission(_ title: String, ok: Bool, _ setUp: @escaping () -> Void) -> some View {
+        LabeledContent(title) {
+            if ok { Label("On", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            else { Button("Set Up…", action: setUp) }
+        }
+    }
+}
+
+final class SettingsWindow: NSObject, NSWindowDelegate {
+    private var window: NSWindow?
+    private var timer: Timer?
+    private let model = SettingsModel()
+
+    func show(_ app: AppDelegate) {
+        if window == nil {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model, app: app)))
+            w.title = "NinjaClipy Settings"
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            w.delegate = self
+            w.center()
+            window = w
+        }
+        model.refresh()
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        if timer == nil {
+            let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.model.refresh() }
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
+        }
+    }
+
+    func windowWillClose(_ n: Notification) { timer?.invalidate(); timer = nil }
+}
+
 // MARK: - Welcome
 
 /// Shown on first launch (and from the menu): turns on one-step paste and the screenshot keys in
@@ -344,6 +823,7 @@ final class Welcome: NSObject, NSWindowDelegate {
     private let shotButton = NSButton(title: "", target: nil, action: nil)
     private let restartButton = NSButton(title: "Restart NinjaClipy", target: nil, action: nil)
     private let shotHint = NSTextField(wrappingLabelWithString: "")
+    private var shotRow = NSView()  // shown once ⌥⌘3 or ⌥⌘4 has been tried: until then the window asks for one thing
     private let textWidth: CGFloat = 300
 
     func show() {
@@ -416,17 +896,19 @@ final class Welcome: NSObject, NSWindowDelegate {
         doneBar.translatesAutoresizingMaskIntoConstraints = false
         let full = textWidth + 32 + 12 + 150 + 12
 
+        shotRow = row(symbol: "camera.viewfinder", title: "Screenshot keys",
+                detail: "⌥⌘4 captures a selection and ⌥⌘3 the whole screen, straight into your batch. macOS calls this Screen & System Audio Recording. Skip it if you copy screenshots with macOS's own keys.",
+                buttons: [shotButton, restartButton], hint: shotHint)
+
         let stack = NSStackView(views: [
             text("Paste your screenshots in one step", size: 20, weight: .bold, width: full),
-            text("Copy screenshots as you go, then press ⌥⌘V to paste them all, oldest first. Two switches make it smoother:",
+            text("Copy screenshots as you go, then press ⌥⌘V to paste them all, oldest first. macOS asks you to allow that yourself; NinjaClipy shows you where to click.",
                  color: .secondaryLabelColor, width: full),
-            row(symbol: "keyboard", title: "One-step paste",
-                detail: "⌥⌘V pastes straight into the app you're in, no ⌘V needed. macOS describes this broadly, as control of your Mac; NinjaClipy only ever presses ⌘V, right after you press ⌥⌘V.",
+            row(symbol: "keyboard", title: "Paste with one press",
+                detail: "This is how NinjaClipy is meant to work. macOS describes it broadly, as control of your Mac; NinjaClipy only ever presses Paste, right after you press ⌥⌘V.",
                 buttons: [pasteButton], hint: pasteHint),
-            row(symbol: "camera.viewfinder", title: "Screenshot keys",
-                detail: "⌥⌘4 captures a selection and ⌥⌘3 the whole screen, straight into your batch. macOS calls this Screen & System Audio Recording. Skip it if you copy screenshots with macOS's own keys.",
-                buttons: [shotButton, restartButton], hint: shotHint),
-            text("Your screenshots never leave this Mac; NinjaClipy only goes online to look for its own updates. Shots are kept in NinjaClipy's own folder and deleted after 24 hours. You can change all of this later from the menu-bar icon.",
+            shotRow,
+            text("Your screenshots never leave this Mac; NinjaClipy only goes online to look for its own updates. Shots are kept in NinjaClipy's own folder and deleted after 24 hours. Everything else is under Settings in the menu-bar icon.",
                  size: 11, color: .tertiaryLabelColor, width: full),
             doneBar,
         ])
@@ -450,26 +932,23 @@ final class Welcome: NSObject, NSWindowDelegate {
 
     func refresh() {
         guard let w = window else { return }
-        let ax = AXIsProcessTrusted()
-        if ax && Prefs.autoPaste {
-            set(pasteButton, "On ✓", enabled: false); pasteHint.stringValue = ""
-        } else if Prefs.autoPaste {
-            set(pasteButton, "Open Settings", enabled: true)
-            pasteHint.stringValue = "In Privacy & Security, find NinjaClipy and allow it. This window updates when it's on."
+        if PastePermission.any {
+            set(pasteButton, "On ✓", enabled: false)
         } else {
-            set(pasteButton, "Turn On", enabled: true); pasteHint.stringValue = ""
+            set(pasteButton, "Show Me Where", enabled: true)
         }
         if CGPreflightScreenCaptureAccess() {
             set(shotButton, "On ✓", enabled: false); shotHint.stringValue = ""; restartButton.isHidden = true
         } else if Prefs.askedScreenRecording {
-            set(shotButton, "Open Settings", enabled: true)
+            set(shotButton, "Show Me Where", enabled: true)
             restartButton.isHidden = false
-            shotHint.stringValue = "In Privacy & Security → Screen & System Audio Recording, switch on NinjaClipy, then restart it. macOS applies this one after a restart."
+            shotHint.stringValue = "Once the switch is on, restart NinjaClipy. macOS applies this one after a restart."
         } else {
             set(shotButton, "Turn On", enabled: true); shotHint.stringValue = ""; restartButton.isHidden = true
         }
         pasteHint.isHidden = pasteHint.stringValue.isEmpty
         shotHint.isHidden = shotHint.stringValue.isEmpty
+        shotRow.isHidden = !Prefs.askedScreenRecording
         if let v = w.contentView {
             let size = v.fittingSize
             if size != w.contentRect(forFrameRect: w.frame).size {
@@ -486,31 +965,15 @@ final class Welcome: NSObject, NSWindowDelegate {
         b.isEnabled = enabled
     }
 
-    private func openPrivacySettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security") { NSWorkspace.shared.open(url) }
-    }
-
     @objc private func pasteTapped() {
-        if Prefs.autoPaste && !AXIsProcessTrusted() {
-            openPrivacySettings()
-        } else {
-            Prefs.autoPaste = true
-            if !AXIsProcessTrusted() {
-                let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-                _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-            }
-        }
+        delegateRef?.guide.start(.paste)
         refresh()
     }
 
     @objc private func shotTapped() {
         if !Prefs.screenshotKeys { Prefs.screenshotKeys = true; delegateRef?.refreshHotKeys() }
-        if Prefs.askedScreenRecording {
-            openPrivacySettings()
-        } else {
-            Prefs.askedScreenRecording = true
-            CGRequestScreenCaptureAccess()
-        }
+        Prefs.askedScreenRecording = true
+        delegateRef?.guide.start(.screen)
         refresh()
     }
 
@@ -590,6 +1053,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let toast = Toast()
     let welcome = Welcome()
     let updates = Updates()
+    let guide = Guide()
+    let settings = SettingsWindow()
     var statusItem: NSStatusItem!
     var timers: [Timer] = []
     var activity: NSObjectProtocol?
@@ -599,10 +1064,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var lastOtherApp: NSRunningApplication?
     var capturing = false
     var pasting = false
+    var clipHasFiles = false         // Finder's own ⌥⌘V (Move Item Here) is meant when files were copied last
+    var repeatAsked: (app: String, at: Date)?  // a second press in the same app, within a few seconds, means it
+    var previewed: String?           // the last batch shown on switching to an AI app
+    var heldPolls = 0
+    var restoreWork: DispatchWorkItem?
+    var before: ClipboardCopy?
+    var batchCount = -1              // the clipboard's change count while it holds our batch
 
     func applicationDidFinishLaunching(_ note: Notification) {
         NSApp.setActivationPolicy(.accessory)
         delegateRef = self
+        migratePrefs()
         shelf = Shelf(dir: shelfDir())
         shelf.expire()
 
@@ -621,13 +1094,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
+        statusItem.button?.imagePosition = .imageLeading
+        showCount()
 
         // Whatever is on the clipboard at launch isn't a new shot.
         lastCount = NSPasteboard.general.changeCount
+        clipHasFiles = NSPasteboard.general.types?.contains(.fileURL) ?? false
         // Nobody copies two screenshots within 0.3 s; slower polling saves battery.
         let poll = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in self?.poll() }
         poll.tolerance = 0.1
-        let expiry = Timer(timeInterval: 300, repeats: true) { [weak self] _ in self?.shelf.expire() }
+        let expiry = Timer(timeInterval: 300, repeats: true) { [weak self] _ in if self?.shelf.expire() == true { self?.showCount() } }
         expiry.tolerance = 30
         for t in [poll, expiry] { RunLoop.main.add(t, forMode: .common) }  // .common keeps polling while the menu is open
         timers = [poll, expiry]
@@ -641,16 +1117,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !Prefs.onboarded { welcome.show() }
         updates.onFound = { [weak self] v in self?.toast.show(text: "NinjaClipy \(v) ready in the menu") }
         updates.start()
+        guide.onDone = { [weak self] kind in
+            self?.toast.show(text: kind == .paste ? "All set. ⌥⌘V now pastes in one press." : "All set. Try ⌥⌘4.", seconds: 4)
+        }
     }
 
     // MARK: Clipboard
 
     func poll() {
+        checkHeldKeys()
         let pb = NSPasteboard.general
         let count = pb.changeCount
         guard count != lastCount else { return }
         lastCount = count
         let items = pb.pasteboardItems ?? []
+        let files = pb.types?.contains(.fileURL) ?? false
+        if files != clipHasFiles { clipHasFiles = files; refreshHotKeys() }
         guard shotType(for: items.flatMap { $0.types.map(\.rawValue) }) != nil else { shelf.forgetLast(); return }
         var added: Shot?
         for item in items {
@@ -659,16 +1141,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                   let png = pngData(d, type: t) else { continue }
             if let s = shelf.add(png) { added = s }
         }
-        if let s = added { showShotToast(s) }
+        if let s = added { showCount(); showShotToast(s) }
     }
 
     func showShotToast(_ s: Shot) {
         let n = shelf.batch.count
-        toast.show(image: NSImage(contentsOf: shelf.url(s)), text: "\(plural(n)) in batch · ⌥⌘V to paste") { [weak self] in
+        toast.show(images: [NSImage(contentsOf: shelf.url(s))].compactMap { $0 }, text: "\(plural(n)) ready · ⌥⌘V to paste") { [weak self] in
             guard let self else { return }
             self.shelf.drop(s.id)
-            self.toast.show(text: "Dropped · \(plural(self.shelf.batch.count)) in batch")
+            self.showCount()
+            self.toast.show(text: "Dropped · \(plural(self.shelf.batch.count)) ready")
         }
+    }
+
+    /// How many shots the next paste holds, beside the menu-bar icon.
+    func showCount() {
+        let n = shelf.batch.count
+        statusItem.button?.title = n > 0 ? "\(n)" : ""
+    }
+
+    // MARK: Preview
+
+    /// Shows exactly what ⌥⌘V will paste, and where.
+    func showPreview(seconds: Double) {
+        guard let app = lastOtherApp else { return }
+        let (shots, _) = shelf.next
+        let name = app.localizedName ?? "this app"
+        guard !shots.isEmpty else {
+            toast.show(text: "No shots yet. Copy a screenshot first.", preview: true, seconds: seconds)
+            return
+        }
+        let text = shelf.isRepeat(in: app.bundleIdentifier) ? "Nothing new since your last paste here"
+            : shelf.batch.isEmpty ? "⌥⌘V pastes your last \(plural(shots.count)) into \(name)"
+            : "⌥⌘V pastes \(plural(shots.count)) into \(name)"
+        let shown = shots.count > 5 ? 4 : shots.count
+        toast.show(images: shots.prefix(shown).compactMap { NSImage(contentsOf: shelf.url($0)) }, more: shots.count - shown,
+                   text: text, preview: true, seconds: seconds)
+    }
+
+    /// Holding ⌥⌘ alone for about half a second shows the preview. Part of the clipboard poll, so it costs nothing extra.
+    func checkHeldKeys() {
+        let held = NSEvent.modifierFlags.intersection([.option, .command, .shift, .control]) == [.option, .command]
+        heldPolls = held ? heldPolls + 1 : 0
+        if heldPolls == 2, !pasting, !capturing, !hotKeys.isEmpty { showPreview(seconds: 3) }
     }
 
     // MARK: Hotkeys
@@ -697,10 +1212,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hotKeys = []
     }
 
-    func registerHotKeys() {
+    func registerHotKeys(paste: Bool) {
         unregisterHotKeys()
         failedKeys = []
-        var ids = [pasteKeyID]
+        var ids = paste ? [pasteKeyID] : []
         if Prefs.screenshotKeys { ids += [screenKeyID, selectionKeyID] }
         for id in ids {
             var ref: EventHotKeyRef?
@@ -713,10 +1228,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Shortcuts are active everywhere except in ignored apps.
+    /// Shortcuts are active everywhere except in ignored apps, and ⌥⌘V in Finder while it has files to move.
     func refreshHotKeys() {
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        if let front, Prefs.ignored.contains(front) { unregisterHotKeys() } else { registerHotKeys() }
+        if let front, Prefs.ignored.contains(front) { unregisterHotKeys() } else { registerHotKeys(paste: !(front == "com.apple.finder" && clipHasFiles)) }
     }
 
     func track(_ app: NSRunningApplication) {
@@ -726,47 +1241,101 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func frontAppChanged(_ n: Notification) {
         if let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication { track(app) }
         refreshHotKeys()
+        guard Prefs.preview, let front = lastOtherApp, front.isActive, let bid = front.bundleIdentifier, agentApps.contains(bid),
+              !Prefs.ignored.contains(bid), let last = shelf.batch.last?.id, last != previewed else { return }
+        previewed = last
+        showPreview(seconds: 3.5)
     }
 
     // MARK: Paste
 
-    func pasteBatch() {
+    /// `asked`: the menu says plainly that it pastes the last batch again, so it isn't questioned.
+    func pasteBatch(asked: Bool = false) {
         guard !pasting else { return }
         poll()  // pick up a shot copied just before the shortcut
+        heldPolls = 3  // no preview while the keys of this press are still down
         shelf.expire()
-        let (shots, again) = shelf.takeBatch()
-        guard !shots.isEmpty else {
+        guard let app = NSWorkspace.shared.frontmostApplication, let bid = app.bundleIdentifier else { return }
+        if !asked, bid == "com.apple.finder", clipHasFiles { return }  // files were copied a moment ago: not a paste for us
+        guard !shelf.next.shots.isEmpty else {
             toast.show(text: "No shots yet. Copy a screenshot first.")
             return
         }
+        if !asked, shelf.isRepeat(in: bid) {
+            guard let r = repeatAsked, r.app == bid, Date().timeIntervalSince(r.at) < 5 else {
+                repeatAsked = (bid, Date())
+                toast.show(text: "Already pasted here. Press again to repeat.", detail: "Nothing new has been copied since.", seconds: 4)
+                return
+            }
+        }
+        repeatAsked = nil
+
         let pb = NSPasteboard.general
+        let allowed = PastePermission.covers(bid)
+        // A paste right after another: the clipboard to go back to is still the first one's.
+        let pending = restoreWork != nil && pb.changeCount == batchCount ? before : nil
+        restoreWork?.cancel(); restoreWork = nil
+        before = allowed ? pending ?? ClipboardCopy(pb) : nil
+        let (shots, _) = shelf.takeBatch(for: bid)
+        showCount()
         pb.clearContents()
         pb.writeObjects(shots.map { shelf.url($0) as NSURL })
         lastCount = pb.changeCount
-        let what = again ? "Last batch again (\(plural(shots.count)))" : plural(shots.count)
+        batchCount = lastCount
+        let what = plural(shots.count), name = app.localizedName ?? "this app"
 
-        guard Prefs.autoPaste, AXIsProcessTrusted() else {
-            toast.show(text: "\(what) on the clipboard · press ⌘V")
+        guard allowed else {
+            shelf.forgetWhere()
+            toast.show(text: "\(what) ready. Press ⌘V to paste.", detail: "Allow NinjaClipy once and ⌥⌘V does it all.",
+                       seconds: 8, action: ("Show Me Where", { [weak self] in self?.guide.start(.paste) }))
             return
         }
         pasting = true
-        toast.show(text: "Pasting \(what.prefix(1).lowercased() + what.dropFirst())")
         Task { @MainActor in
             defer { pasting = false }
-            // Let go of ⌥ first so the target app sees a plain ⌘V.
-            var waited = 0
-            while !NSEvent.modifierFlags.intersection([.option, .control, .shift, .command]).isEmpty, waited < 100 {
-                try? await Task.sleep(nanoseconds: 20_000_000); waited += 1
+            var sent = false
+            if PastePermission.forEverything {
+                // Let go of ⌥ first so the target app sees a plain ⌘V.
+                var waited = 0
+                while !NSEvent.modifierFlags.intersection([.option, .control, .shift, .command]).isEmpty, waited < 100 {
+                    try? await Task.sleep(nanoseconds: 20_000_000); waited += 1
+                }
+                if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier { postCmdV(); sent = true }
+            } else {
+                sent = pressPasteMenu(pid: app.processIdentifier)
             }
-            postCmdV()
+            guard sent else {  // the batch stays on the clipboard, so nothing is lost
+                before = nil
+                shelf.forgetWhere()
+                toast.show(text: "\(what) ready. Press ⌘V to paste.", seconds: 5)
+                return
+            }
+            toast.show(text: "Pasted \(what) into \(name)")
+            putClipboardBack(after: 2)
         }
+    }
+
+    /// The app reads the clipboard as it pastes; a moment later, what you had copied goes back,
+    /// so ⌘V stays yours. Skipped if anything else was copied meanwhile.
+    func putClipboardBack(after seconds: Double) {
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.restoreWork = nil
+            let pb = NSPasteboard.general
+            guard let before = self.before, pb.changeCount == self.batchCount else { self.before = nil; return }
+            before.restore(to: pb)
+            self.before = nil
+            self.lastCount = pb.changeCount
+        }
+        restoreWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
     // MARK: Screenshots
 
     func takeScreenshot(selection: Bool) {
         guard !capturing else { return }
-        guard CGPreflightScreenCaptureAccess() else { welcome.show(); return }
+        guard CGPreflightScreenCaptureAccess() else { Prefs.askedScreenRecording = true; welcome.show(); return }
         capturing = true
         toast.hideNow()  // the last toast must not show up in this shot
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
@@ -783,38 +1352,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         shelf.expire()
         menu.removeAllItems()
-        let head = NSMenuItem(title: "\(plural(shelf.batch.count)) in batch · \(shelf.shots.count) on the shelf",
-                              action: nil, keyEquivalent: "")
+        showCount()
+        let (next, again) = shelf.next
+        let head = NSMenuItem(title: shelf.batch.isEmpty ? "No new shots" : "\(plural(shelf.batch.count)) ready", action: nil, keyEquivalent: "")
         head.isEnabled = false
         menu.addItem(head)
-        add(menu, "Paste Batch (⌥⌘V)", #selector(pasteFromMenu))
+        let app = lastOtherApp?.localizedName.map { " into \($0)" } ?? ""
+        if !next.isEmpty { add(menu, (again ? "Paste Last \(plural(next.count)) Again" : "Paste") + app + "  ⌥⌘V", #selector(pasteFromMenu)) }
+        if !shelf.shots.isEmpty { add(menu, "Clear Shelf (\(plural(shelf.shots.count)))", #selector(clearShelf)) }
         if !failedKeys.isEmpty {
             let w = NSMenuItem(title: "⚠︎ \(failedKeys.joined(separator: ", ")) taken by another app", action: nil, keyEquivalent: "")
             w.isEnabled = false
             menu.addItem(w)
         }
-        if Prefs.autoPaste && !AXIsProcessTrusted() {
-            add(menu, "⚠︎ ⌘V for You Needs Permission…", #selector(showWelcome))
-        }
+        menu.addItem(.separator())
+        if !PastePermission.any { add(menu, "Finish Setup…", #selector(showWelcome)) }
         if let v = updates.ready { add(menu, "Install NinjaClipy \(v)…", #selector(checkForUpdates)) }
-        menu.addItem(.separator())
-
-        add(menu, "Screenshot Keys ⌥⌘3 / ⌥⌘4", #selector(toggleScreenshotKeys)).state = Prefs.screenshotKeys ? .on : .off
-        add(menu, "Press ⌘V for Me", #selector(toggleAutoPaste)).state = Prefs.autoPaste ? .on : .off
-        if let app = lastOtherApp, let bid = app.bundleIdentifier {
-            let item = add(menu, "Step Aside in \(app.localizedName ?? bid)", #selector(toggleIgnore(_:)))
-            item.representedObject = bid
-            item.state = Prefs.ignored.contains(bid) ? .on : .off
-        }
-        add(menu, "Launch at Login", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
-        add(menu, "Clear Shelf", #selector(clearShelf)).isEnabled = !shelf.shots.isEmpty
-        add(menu, "Set Up…", #selector(showWelcome))
-
-        menu.addItem(.separator())
-        add(menu, "Check for Updates…", #selector(checkForUpdates))
-        add(menu, "Check Daily", #selector(toggleAutoUpdate)).state = updates.automatic ? .on : .off
-
-        menu.addItem(.separator())
+        add(menu, "Settings…", #selector(showSettings))
         menu.addItem(NSMenuItem(title: "Quit NinjaClipy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
@@ -828,42 +1382,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func pasteFromMenu() {
         // The menu took focus from the target app; give it a moment to come back first.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.pasteBatch() }
-    }
-
-    @objc func toggleScreenshotKeys() {
-        Prefs.screenshotKeys.toggle()
-        refreshHotKeys()
-    }
-
-    @objc func toggleAutoPaste() {
-        if Prefs.autoPaste { Prefs.autoPaste = false; return }
-        Prefs.autoPaste = true
-        if !AXIsProcessTrusted() { welcome.show() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.pasteBatch(asked: true) }
     }
 
     @objc func checkForUpdates() { updates.check() }
 
-    @objc func toggleAutoUpdate() { updates.automatic.toggle() }
-
     @objc func showWelcome() { welcome.show() }
 
-    @objc func toggleIgnore(_ item: NSMenuItem) {
-        guard let bid = item.representedObject as? String else { return }
-        var set = Prefs.ignored
-        if set.contains(bid) { set.remove(bid) } else { set.insert(bid) }
-        Prefs.ignored = set
-        refreshHotKeys()
+    @objc func showSettings() { settings.show(self) }
+
+    func setLogin(_ on: Bool) {
+        do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { NSSound.beep() }
     }
 
-    @objc func toggleLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
-            else { try SMAppService.mainApp.register() }
-        } catch { NSSound.beep() }
-    }
-
-    @objc func clearShelf() { shelf.clear() }
+    @objc func clearShelf() { shelf.clear(); showCount() }
 }
 
 // MARK: - Self test (./build/NinjaClipy.app/Contents/MacOS/NinjaClipy --selftest)
@@ -937,6 +1469,48 @@ func selfTest() -> Int32 {
     for i in 0..<(maxShots + 5) { s.add(Data([0x89, UInt8(i % 256), UInt8(i / 256)])) }
     check(s.shots.count == maxShots, "caps the shelf at \(maxShots) shots")
 
+    // Names, repeats and what comes next
+    let day = Date(timeIntervalSince1970: 1_797_990_128)
+    let one = shotName(day, taken: [])
+    check(one.hasPrefix("Screenshot 20") && one.hasSuffix(".png") && one.contains(" at "), "names a shot like macOS does")
+    check(shotName(day, taken: [one]) != one, "two shots in one second get two names")
+    let dir2 = dir.appendingPathComponent("two")
+    let q = Shelf(dir: dir2)
+    q.add(img(1), now: day); q.add(img(2), now: day)
+    check(q.next.shots.count == 2 && q.batch.count == 2, "looking at what's next takes nothing")
+    check(!q.isRepeat(in: "a"), "a fresh batch is no repeat")
+    _ = q.takeBatch(for: "a")
+    check(q.isRepeat(in: "a") && !q.isRepeat(in: "b"), "the same batch in the same app is a repeat; in another app it isn't")
+    q.forgetWhere()
+    check(!q.isRepeat(in: "a") && q.next.shots.count == 2, "a paste that didn't go through can be tried again")
+    _ = q.takeBatch(for: "a")
+    check(Shelf(dir: dir2).isRepeat(in: "a"), "remembers where it pasted across a relaunch")
+    q.add(img(3), now: day)
+    check(!q.isRepeat(in: "a") && q.next.shots.count == 1, "a new shot ends the repeat")
+    let old = #"{"shots":[{"id":"9-A","date":800000000,"bytes":5}],"lastBatch":["9-A"]}"#
+    let dir3 = dir.appendingPathComponent("three")
+    try? FileManager.default.createDirectory(at: dir3, withIntermediateDirectories: true)
+    try? Data(old.utf8).write(to: dir3.appendingPathComponent("shelf.json"))
+    try? img(9).write(to: dir3.appendingPathComponent("9-A.png"))
+    check(Shelf(dir: dir3).shots.first?.file == "9-A.png", "reads a shelf written by 0.4")
+
+    // Clipboard put back as it was
+    let pb = NSPasteboard(name: .init("ninjaclipy-test-\(UUID().uuidString)"))
+    pb.clearContents()
+    let mixed = NSPasteboardItem()
+    mixed.setString("hello", forType: .string); mixed.setData(Data([1, 2]), forType: .init("com.example.x"))
+    pb.writeObjects([mixed])
+    let copy = ClipboardCopy(pb)
+    pb.clearContents(); pb.setString("batch", forType: .string)
+    copy?.restore(to: pb)
+    check(pb.string(forType: .string) == "hello" && pb.data(forType: .init("com.example.x")) == Data([1, 2]), "puts the clipboard back")
+    check(ClipboardCopy(pb, limit: 3) == nil, "leaves a huge clipboard alone")
+    pb.releaseGlobally()
+
+    func hk(_ on: Bool, _ p: [Int]) -> [String: Any] { ["enabled": on, "value": ["parameters": p.map { NSNumber(value: $0) }]] }
+    check(MacKeys.describe(hk(true, [52, 21, 1_179_648])) == "⇧⌘4", "reads a Mac shortcut")
+    check(MacKeys.describe(hk(false, [52, 21, 1_179_648])) == "Off" && MacKeys.describe(nil) == nil, "reads one that's off or never set")
+
     check(Set(hotKeyCodes.values).count == hotKeyCodes.count, "distinct hotkey key codes")
     return failures == 0 ? 0 : 1
 }
@@ -945,6 +1519,26 @@ if CommandLine.arguments.contains("--selftest") { exit(selfTest()) }
 if let i = CommandLine.arguments.firstIndex(of: "--render-welcome"), i + 1 < CommandLine.arguments.count {
     _ = NSApplication.shared
     Welcome().render(to: CommandLine.arguments[i + 1])
+    exit(0)
+}
+
+/// Dev check: draws the Settings window and the guide's card to PNGs (`--render-ui <folder>`).
+if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandLine.arguments.count {
+    _ = NSApplication.shared
+    let d = AppDelegate()
+    func draw(_ v: NSView, _ size: NSSize, _ name: String) {
+        let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -4000, y: -4000), size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        w.appearance = NSAppearance(named: .aqua)
+        w.contentView = v
+        w.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+        v.cacheDisplay(in: v.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1] + "/" + name))
+    }
+    draw(NSHostingView(rootView: SettingsView(model: SettingsModel(), app: d)), NSSize(width: 500, height: 900), "settings.png")
+    draw(NSHostingView(rootView: GuideCard(kind: .paste, close: {})), NSSize(width: 300, height: 318), "guide-paste.png")
+    draw(NSHostingView(rootView: GuideCard(kind: .screen, close: {})), NSSize(width: 300, height: 318), "guide-screen.png")
     exit(0)
 }
 

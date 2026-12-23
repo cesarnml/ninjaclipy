@@ -1,6 +1,27 @@
-# NinjaClipy handoff (2026-12-22, 0.4.0)
+# NinjaClipy handoff (2026-12-23, 0.5.0 beta)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/main.swift` (one file).
+
+## What changed in 0.5.0
+- **`⌥⌘V` pastes in one press.** The batch goes through the clipboard as file URLs, NinjaClipy presses `⌘V`, and 2 s later the previous clipboard goes back (skipped if something else was copied meanwhile, or if it was over 100 MB). `⌘V` is never changed. Without permission the batch stays on the clipboard and a toast says to press `⌘V`.
+- **No accidental doubles.** Same app, nothing new: the first press asks, a second within 5 s pastes. Another app pastes straight away.
+- **Preview.** On switching to an AI app (`agentApps`), once per batch; and on holding `⌥⌘` for about half a second (read in the clipboard poll, no permission needed). The menu bar shows the count.
+- **Finder** pastes copies into the open folder. `⌥⌘V` is given back to Finder while files were the last thing copied (its Move Item Here). An old Step Aside entry for Finder is removed once (`migratePrefs`).
+- **Permission guide** (`Guide`): opens the exact page, outlines the settings area, and a card says what to click. It follows the System Settings window by its frame, hides when another app is in front, and closes itself when allowed or after 10 minutes.
+- **macOS 27.3** renamed the page to System & App Protection Override and replaced its switches with a list and a + menu. It also lets people allow single apps; `PastePermission` checks both, and with a single-app grant the paste goes through the app's own Paste menu item instead of a key press.
+- Short menu; everything set once is in a Settings window, which also reports the Mac's own screenshot keys (read only).
+- The welcome window asks for one thing. The screenshot-key permission waits until `⌥⌘3`/`⌥⌘4` is first used.
+- Shots are named like macOS names them.
+
+## Not yet verified in 0.5.0
+The Mac was locked while this was built, so none of these ran for real:
+- One-press paste into Claude, Codex, ChatGPT and Finder, with one shot and with several, and the clipboard going back.
+- The toasts and preview on screen, and the guide over System Settings, including the last step on 27.3 (the wording comes from macOS's own text; the click-through wasn't seen).
+- Pasting with a single-app grant on 27.3.
+When they pass: `./release.sh --promote`, and drop "beta" from `README.md` and `site/index.html`.
+
+## The app before 0.5.0
+Where this differs from the section above, the section above is right.
 
 ## What it is now
 A screenshot shelf, not a general clipboard manager (the 0.1.x "paste the last N clipboard items" idea was dropped).
@@ -43,7 +64,7 @@ Fixed: the toast was captured in the next `⌥⌘3` shot; a re-copied image afte
 - Public repo since 2026-12-22: https://github.com/cesarnml/ninjaclipy. MIT licensed.
 
 ## Releases and updates (0.4.0)
-- `./release.sh "What changed"` builds, notarizes (keychain profile `speakit`), staples and publishes a GitHub release holding the zip and `appcast.xml`. The feed URL is `releases/latest/download/appcast.xml`, so every release must carry an appcast; the script publishes from a draft so it's never missing.
+- `./release.sh [--beta] "What changed"` also makes the DMG and updates the Homebrew cask (`cesarnml/homebrew-ninjaclipy`, template in `assets/ninjaclipy.rb`). It builds, notarizes (keychain profile `speakit`), staples and publishes a GitHub release holding the zip and `appcast.xml`. The feed URL is `releases/latest/download/appcast.xml`, so every release must carry an appcast; the script publishes from a draft so it's never missing.
 - Updates are signed with the Sparkle key stored in the login keychain under account `ninjaclipy`. If that key is lost, installed copies can't be updated. Back it up: `build/Sparkle-2.11.0/bin/generate_keys --account ninjaclipy -x <file>`.
 - A daily check that finds an update shows a toast and an "Install NinjaClipy X…" menu item, never a window over the user's work. The user turns the check off with Check Daily.
 - Renaming the app: keep the bundle id `com.cesar.NinjaClipy` and the Sparkle key, and installed copies update straight across. GitHub redirects the feed URL after a repo rename as long as the old name isn't reused.
