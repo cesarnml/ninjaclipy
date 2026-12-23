@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NinjaClipy: take a few screenshots, paste them all at once</title>
-<meta name="description" content="A free Mac app for AI chats. Copy screenshots as you go, then ⌥⌘V puts the whole batch into Claude, Codex or ChatGPT, oldest first.">
+<meta name="description" content="A free Mac app for AI chats. Copy screenshots as you go, then ⌥⌘V puts the whole batch into Claude, ChatGPT, Codex or Antigravity, oldest first.">
 <link rel="canonical" href="https://ninjaclipy.vercel.app/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#d93a2f">
@@ -37,7 +37,7 @@
 <div class="wrap">
   <nav>
     <a class="brand" href="/"><svg aria-hidden="true"><use href="#head"/></svg>NinjaClipy</a>
-    <div><a href="#how">How it works</a><a href="https://github.com/cesarnml/ninjaclipy">GitHub</a></div>
+    <div><a href="#how">How it works</a><a href="/docs">Docs</a><a href="https://github.com/cesarnml/ninjaclipy">GitHub</a></div>
   </nav>
 
   <header class="hero" id="demo">
@@ -52,7 +52,7 @@
     <div class="pitch">
       <div>
         <h1>Take a few screenshots, paste them all at once</h1>
-        <p>Three keys put every screenshot since your last paste into Claude, Codex or ChatGPT, oldest first.</p>
+        <p>Three keys put every screenshot since your last paste into Claude, ChatGPT, Codex or Antigravity, oldest first.</p>
         <p class="get"><a class="btn" href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download for Mac</a><span>Free, for macOS 13 or later</span></p>
       </div>
       <div class="chat" role="img" aria-label="An AI chat box with three screenshots attached and the message: It breaks on the third step. Here's what I see.">
@@ -82,7 +82,7 @@
     <div>
       <div class="toast" aria-hidden="true"><svg><use href="#s2"/></svg><span>3 shots ready</span><em>✕</em></div>
       <h3>You know what you’ll paste</h3>
-      <p>Each shot pops up beside your pointer as you copy it, with the count in the menu bar. Hold ⌥⌘ to see the whole batch before you paste.</p>
+      <p>Each shot pops up as you copy it, with the count in the menu bar. Hold ⌥⌘ to flip through the batch, and uncheck any you don’t want.</p>
     </div>
     <div>
       <div class="toast" aria-hidden="true"><kbd>⌘</kbd><kbd>V</kbd><span>still yours</span></div>
@@ -91,10 +91,19 @@
     </div>
     <div>
       <div class="toast" aria-hidden="true"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd><span>again</span></div>
-      <h3>Ask a second agent</h3>
-      <p>Switch to another app and press again: the same batch goes there too. In the same app it checks first, so you don’t send doubles.</p>
+      <h3>Press again, no doubles</h3>
+      <p>It looks at what’s already attached to your message and adds only what’s missing. Switch to another agent and the whole batch goes there too.</p>
     </div>
   </div>
+</div></section>
+
+<section class="peek"><div class="wrap">
+  <div>
+    <h2>Everything you copied today, on one shelf</h2>
+    <p>Pick any shots from the last 24 hours and paste them together. Filter by the app you took them in, or point at one and press Space to see it large.</p>
+    <p><a class="more" href="/docs">Read the docs</a></p>
+  </div>
+  <img src="docs/shelf.webp" width="2080" height="1440" alt="The shelf: five screenshots, three of them picked for the next paste" loading="lazy">
 </div></section>
 
 <section class="gone"><div class="wrap">
@@ -120,7 +129,7 @@
 </main>
 
 <footer><div class="wrap">
-  <p>Free and <a href="https://github.com/cesarnml/ninjaclipy">open source</a>. Notarized by Apple, for macOS 13 or later. Made by <a href="https://codewithcesar.blog">Cesar</a>.</p>
+  <p>Free and <a href="https://github.com/cesarnml/ninjaclipy">open source</a>. <a href="/docs">Docs</a>. Notarized by Apple, for macOS 13 or later. Made by <a href="https://codewithcesar.blog">Cesar</a>.</p>
   <a class="btn" href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download for Mac</a>
 </div></footer>
 </body>

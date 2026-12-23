@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NinjaClipy docs: everything it does, and the keys for it</title>
+<meta name="description" content="How to copy, pick and paste screenshots with NinjaClipy: the popup, the shelf, the large view, Settings, Raycast and privacy.">
+<link rel="canonical" href="https://ninjaclipy.vercel.app/docs">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#d93a2f">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ninjaclipy.vercel.app/docs">
+<meta property="og:title" content="NinjaClipy docs">
+<meta property="og:description" content="Everything it does, and the keys for it.">
+<meta property="og:image" content="https://ninjaclipy.vercel.app/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/rhd-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="head" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M21.5 2C29.06 2 35 8.5 35 17C35 27 29.06 34 21.5 34C13.94 34 8 27 8 17C8 8.5 13.94 2 21.5 2ZM14.6 12.5Q21.5 11.3 28.4 12.5Q31.9 12.5 31.9 16V19.5Q31.9 23 28.4 23Q21.5 24.2 14.6 23Q11.1 23 11.1 19.5V16Q11.1 12.5 14.6 12.5ZM18.9 16.4L14 14.2V18.8Q14 21.3 16.45 21.3Q18.9 21.3 18.9 19.3ZM24.1 16.4L29 14.2V18.8Q29 21.3 26.55 21.3Q24.1 21.3 24.1 19.3Z"/><path d="M11 8.5Q6 3.5 .5 4.5L2.5 10Q6 9.5 9.2 12.5Z"/><path d="M9 12.5Q4 13 1 19.5L5 20Q6.5 17 9 16Z"/></symbol>
+</svg>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="/"><svg aria-hidden="true"><use href="#head"/></svg>NinjaClipy</a>
+    <div><a href="/docs" aria-current="page">Docs</a><a href="https://github.com/cesarnml/ninjaclipy">GitHub</a></div>
+  </nav>
+  <header class="dhead">
+    <h1>How to use NinjaClipy</h1>
+    <p>Copy screenshots as you go, press three keys, and they’re all in your chat. That’s most of it. Here’s the rest.</p>
+  </header>
+</div>
+<main class="docs"><div class="wrap">
+<nav class="toc" aria-label="On this page"><a href="#start">Get started</a><a href="#copy">Copy screenshots</a><a href="#paste">Paste them all</a><a href="#popup">The popup</a><a href="#shelf">The shelf</a><a href="#zoom">See one large</a><a href="#settings">Settings</a><a href="#raycast">Raycast and other launchers</a><a href="#privacy">Permission and privacy</a><a href="#help">If something’s off</a></nav>
+<article>
+<section id="start">
+<h2>Get started</h2>
+<ol>
+<li><a href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download NinjaClipy</a>, open it, and drag the ninja to Applications.</li>
+<li>Open it. It lives in your menu bar, and a short welcome window shows your keys.</li>
+<li>Click Show Me Where and allow it to paste for you. macOS asks for this once. <a href="#privacy">Here’s what it’s used for.</a></li>
+</ol>
+<p>Prefer Homebrew?</p>
+<pre><code>brew install --cask cesarnml/ninjaclipy/ninjaclipy</code></pre>
+</section>
+<section id="copy">
+<h2>Copy screenshots</h2>
+<p>Use your Mac’s own shortcuts, the ones that copy instead of saving a file. On a Mac with standard settings:</p>
+<table><tbody>
+<tr><td><kbd>⌃</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>4</kbd></td><td>Copies a selection</td></tr>
+<tr><td><kbd>⌃</kbd><kbd>⇧</kbd><kbd>⌘</kbd><kbd>3</kbd></td><td>Copies the whole screen</td></tr>
+</tbody></table>
+<p>Settings shows the ones your Mac uses, and Change takes you to the right page in System Settings to swap them. Any other app that copies a picture works too. Screenshots saved as files are left alone.</p>
+<p>Each copy joins the bundle for your next paste. The menu bar shows how many are in it.</p>
+</section>
+<section id="paste">
+<h2>Paste them all</h2>
+<p>Click into your chat and press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd>. The whole bundle goes in, oldest first, and whatever you had on your clipboard goes back afterwards. <kbd>⌘</kbd><kbd>V</kbd> is never changed.</p>
+<h3>Press again without doubles</h3>
+<p>When you press the keys, NinjaClipy looks at which screenshots are already attached to your message:</p>
+<ul>
+<li>Some are there: it adds only the missing ones, and tells you so.</li>
+<li>They’re all there: it adds nothing.</li>
+<li>You sent the message or opened a new chat: they all go in.</li>
+<li>You pasted your latest one with <kbd>⌘</kbd><kbd>V</kbd>: it leaves that one out. Press again to add it anyway.</li>
+</ul>
+<h3>Where it works</h3>
+<p>Anywhere you can paste a file. These desktop apps also tell NinjaClipy what’s attached, so it can skip doubles:</p>
+<ul><li>Claude Code</li><li>Claude</li><li>ChatGPT and Codex</li><li>Antigravity, which takes one picture per paste. NinjaClipy pastes them one after another, and you still press once.</li></ul>
+<p>Other apps don’t say. If you paste the same bundle into one of them twice, NinjaClipy stops you once, and pastes if you press again.</p>
+<h3>Keep them as files</h3>
+<p>Open a folder in Finder and press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd> to save the bundle there. If you copied files a moment ago, Finder keeps its own use for those keys, which is moving them.</p>
+</section>
+<section id="popup">
+<h2>The popup</h2>
+<p>It shows up when you copy a screenshot, or when you hold <kbd>⌥</kbd><kbd>⌘</kbd> for a moment. It never takes the keyboard from the app you’re in, and it stays out of your screenshots.</p>
+<div class="fig pop"><img src="/docs/popup.webp" width="738" height="620" alt="A popup with one screenshot, the ninja holding out the paste keys, a check mark, arrows and a close button"></div>
+<ul>
+<li><strong>Check mark:</strong> it’s in the next paste. Click to leave it out, click again to put it back.</li>
+<li><strong>Arrows:</strong> flip through the bundle. Your <kbd>←</kbd> <kbd>→</kbd> keys work too while you’re pointing at the popup.</li>
+<li><strong>Picture:</strong> click to see it large, or drag the bundle into any app or folder.</li>
+<li><strong>✕:</strong> closes it. So does <kbd>Esc</kbd> while you’re pointing at it.</li>
+<li><strong>“again” beside the keys:</strong> you’ve pasted this bundle before.</li>
+</ul>
+</section>
+<section id="shelf">
+<h2>The shelf</h2>
+<p>Press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>S</kbd>, or choose Show Shelf in the menu bar, to see every shot from the last 24 hours. The ones with a check mark are your next paste.</p>
+<div class="fig"><img src="/docs/shelf.webp" width="2080" height="1440" alt="The shelf with five screenshots, three of them picked" loading="lazy"></div>
+<table><tbody>
+<tr><td>Click</td><td>Picks a shot, or unpicks it</td></tr>
+<tr><td><kbd>⇧</kbd> click</td><td>Picks everything from the last one you clicked to this one</td></tr>
+<tr><td>Drag from empty space</td><td>Draws a rectangle that picks what it touches. Hold <kbd>⇧</kbd> or <kbd>⌘</kbd> to add to what’s picked</td></tr>
+<tr><td><kbd>⌘</kbd><kbd>A</kbd></td><td>Picks everything showing</td></tr>
+<tr><td><kbd>Space</kbd></td><td>Makes the one you’re pointing at large</td></tr>
+<tr><td>Drag a shot</td><td>Takes it, or all the picked ones, to another app</td></tr>
+</tbody></table>
+<p>Use the filters at the top to find shots you haven’t used, or the ones from one app. Shots delete themselves after 24 hours; Delete does it sooner.</p>
+</section>
+<section id="zoom">
+<h2>See one large</h2>
+<p>Click the picture in a popup, or point at a shot on the shelf and press <kbd>Space</kbd>.</p>
+<div class="fig"><img src="/docs/zoom.webp" width="1800" height="1157" alt="One screenshot filling the screen, with a strip of small ones below it" loading="lazy"></div>
+<table><tbody>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Flip through</td></tr>
+<tr><td><kbd>↩</kbd></td><td>Puts the shot in the next paste, or leaves it out</td></tr>
+<tr><td>Small pictures</td><td>Click one to jump to it. Dimmed ones are left out</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Takes you back to where you were</td></tr>
+</tbody></table>
+</section>
+<section id="settings">
+<h2>Settings</h2>
+<div class="fig"><img src="/docs/settings.webp" width="2080" height="1440" alt="The Settings tab" loading="lazy"></div>
+<ul>
+<li><strong>Shortcuts:</strong> click one and press the new keys. If they shake, they weren’t set: another app or macOS has them, and your old ones still work. The keys you hold to see the bundle can be changed too.</li>
+<li><strong>Popups:</strong> small, medium or large, at the bottom center, bottom right or near your cursor. Turn them off and you only see one when you ask for it or a paste needs you.</li>
+<li><strong>Appearance:</strong> light, dark, or the same as your Mac.</li>
+<li><strong>Off in these apps:</strong> NinjaClipy’s shortcuts step aside in the apps you add.</li>
+</ul>
+</section>
+<section id="raycast">
+<h2>Raycast and other launchers</h2>
+<p>If you have Raycast, Settings has four commands to add: NinjaClipy Paste, NinjaClipy Shelf, NinjaClipy Settings and Clear NinjaClipy Shelf. Raycast doesn’t tell us which ones you have, so each gets its check mark the first time you run it.</p>
+<p>In another launcher, open these links:</p>
+<table><tbody>
+<tr><td><code>ninjaclipy://shelf</code></td><td>Opens the shelf</td></tr>
+<tr><td><code>ninjaclipy://settings</code></td><td>Opens Settings</td></tr>
+<tr><td><code>ninjaclipy://clear</code></td><td>Deletes every shot, after asking you</td></tr>
+<tr><td><code>ninjaclipy://paste</code></td><td>Pastes the bundle. Works only from Raycast, Alfred and LaunchBar, so a web page can’t paste for you</td></tr>
+</tbody></table>
+</section>
+<section id="privacy">
+<h2>Permission and privacy</h2>
+<p>macOS describes the permission as letting an app control your Mac. NinjaClipy uses it for this and nothing else:</p>
+<ul>
+<li>To press Paste, right after you press the keys.</li>
+<li>To find the text box you’re in, and read the names of the pictures already attached there. The names are never saved or sent.</li>
+<li>To open the Screenshots page in System Settings when you click Change.</li>
+</ul>
+<p>It doesn’t record your screen, your sound or what you type, and never will. Your screenshots stay in NinjaClipy’s folder on your Mac until you paste them. The app goes online once a day to look for an update, and you can turn that off. <a href="https://github.com/cesarnml/ninjaclipy">The code is open</a> if you’d like to check.</p>
+<p>You can also use it without the permission: <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd> gets the bundle ready, then you press <kbd>⌘</kbd><kbd>V</kbd>.</p>
+</section>
+<section id="help">
+<h2>If something’s off</h2>
+<h3>Nothing shows up when I take a screenshot</h3>
+<p>You may be saving a file. The copying shortcuts usually have <kbd>⌃</kbd> in them. Settings shows yours.</p>
+<h3>The paste shortcut does nothing</h3>
+<p>Open the menu bar icon. If it says another app has your shortcut, choose a different one in Settings. If it says Finish Setup, macOS still needs your OK.</p>
+<h3>Something else</h3>
+<p><a href="https://github.com/cesarnml/ninjaclipy/issues">Tell me about it.</a> To remove NinjaClipy, quit it from the menu bar and drag it to the Trash.</p>
+</section>
+</article>
+</div></main>
+<footer><div class="wrap">
+  <p>Free and <a href="https://github.com/cesarnml/ninjaclipy">open source</a>, for macOS 13 or later. Made by <a href="https://codewithcesar.blog">Cesar</a>.</p>
+  <a class="btn" href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download for Mac</a>
+</div></footer>
+</body>
+</html>

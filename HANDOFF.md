@@ -1,6 +1,21 @@
-# NinjaClipy handoff (2026-12-23, 0.7.0)
+# NinjaClipy handoff (2026-12-24, 0.8.0)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
+
+## What changed in 0.8.0
+- **One window, three tabs** (`MainWindow.swift`): Shelf, Settings, About. `Stage` opens it on the desktop and screen you're on, over full-screen apps too, and makes NinjaClipy a regular app (Dock, ⌘Tab, menu bar) only while a window is open. The window is built afresh each time, so nothing in it runs while it's closed.
+- **The look** (`Look.swift`): the landing page's red with white keys for tabs, the ninja's navy as the dark ground. The strong red is for the header, the ninja, popup borders and deleting; whatever is picked or on is `Look.coral`, since red read as a warning.
+- **Popup:** just the picture, with the ninja, the keys and the ✕ straddling its top edge. A check mark leaves a shot out of the paste (it stays in that popup and on the shelf). Three sizes, three places (bottom center by default), an off switch. It stays while the peek keys are held. Esc and the arrow keys are its own only while the pointer has moved onto it: global hotkeys taken for that moment, so Esc in an agent still stops the agent. Clicking ✕ has the ninja throw a shot at it; closing by itself or by Esc doesn't.
+- **Zoom** (`BigView.swift`): one large view for popup and shelf, a panel that takes the keyboard without activating NinjaClipy (`Viewer`). Closing it puts you back where you were. A strip of thumbnails in the bottom bar. From the shelf the arrows go through the picked shots, or everything showing when the one opened isn't picked.
+- **Shelf:** a rectangle from the empty space replaces what's picked (⇧ or ⌘ adds), ⇧-click picks a run, ⌘A picks all showing. No arrow keys in the grid: "highlighted" and "picked" would look alike. Default shortcut is `⌃⌥⌘S`; `⌃⌥⌘V` belongs to Vivid.
+- **Smart paste** (`Prompt` in `Paste.swift`): at the press, reads the names of attached pictures near the text box through Accessibility and pastes only what's missing. Claude Code, Codex and Antigravity call them "Remove <file>"; Claude's chat puts a number and `_` in front. A picture pasted with ⌘V is always "image.png", so if the newest shot is still on the clipboard it's taken for that one and left out until pressed again. Apps not in `Prompt.readable` keep the old stop-once check.
+- **"Change…"** (`MacKeys.openSettings`): System Settings keeps whatever item was selected, so NinjaClipy waits for the list and selects Screenshots itself. Without the permission it quits and reopens System Settings.
+- **Shortcut recorder:** a refused shortcut shakes and the old one stays. One line at the bottom of the card always holds the message, so nothing moves. macOS never tells us which app owns a shortcut.
+- **No popup on switching to an agent** any more: holding the peek keys replaced it.
+- **Links:** `ninjaclipy://shelf`, `settings`, `clear` (asks first, since any web page can open a link), and `paste`, accepted only when the sender is a known launcher (`Launcher`, from the Apple event's sender pid). Settings hands them to Raycast through its quicklink import page, whose address differs between Raycast 1 and 2 (taken from raycast/ray-so). Raycast 2 takes only its own icons, and doesn't say which commands it has: one counts as added once it has been run from there.
+- Supported apps, desktop only: Claude Code (first among equals), Claude, ChatGPT/Codex, Antigravity. No terminals.
+- Next, 0.9.0: a freehand pen in the zoom (red with a thin white edge, ⌘Z, "Clear drawing", original kept, a drawn-on shot goes back in the bundle).
+- Naming: Cesar is thinking of "Ninja Snippy" for 1.0. Not decided; nobody has checked whether it's free.
 
 ## What changed in 0.7.0
 - **Shelf window** (`ShelfWindow.swift`): every shot from the last 24 hours, newest first. Clicking picks what the next `⌥⌘V` pastes, saved as you click. Filters: not used yet, taken in, pasted into. Space or a popup's picture enlarges; delete one, the picked ones or all (replaces Clear Shelf). Opens with `⌃⌥⌘V` (editable, removable) or from the menu.
