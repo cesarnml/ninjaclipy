@@ -52,7 +52,7 @@ It asks for macOS's Accessibility permission. In plain words: what does it do wi
 ```
 
 **Which screenshots does it pick up?**
-The ones you copy. On a Mac with standard settings that's Control + Shift + Command + 3 for the whole screen and Control + Shift + Command + 4 for a selection; Settings shows yours. Screenshots saved as files are left alone.
+The ones you copy. On a Mac with standard settings that's Control + Shift + Command + 3 for the whole screen and Control + Shift + Command + 4 for a selection; Settings shows yours. Screenshots saved as files aren't supported: macOS shows its preview for a few seconds before there's a file. Copying is instant.
 
 **Will it paste the same screenshot twice?**
 Not in the Claude, ChatGPT and Antigravity apps, Claude Code and Codex included. When you press the shortcut, NinjaClipy reads the names of the pictures already attached to your message and adds only what's missing. If you pasted your latest one with Command + V, it leaves that one out too, and pressing again adds it anyway. The names are never saved or sent. Other apps don't say what's attached, so there it stops a repeat once and pastes if you press again.

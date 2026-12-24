@@ -356,8 +356,20 @@ struct WelcomeView: View {
         HStack { Text(what); Spacer(); KeyCaps(keys: keys, tint: tint) }
     }
 
+    private func notSupported(_ keys: [String], gap: String?) -> some View {
+        HStack(spacing: gap == nil ? 10 : 6) {
+            (Text("Save screenshots ") + Text("(not supported)").font(.system(size: 12))).lineLimit(1)
+            Spacer(minLength: 0)
+            ForEach(Array(keys.enumerated()), id: \.offset) { i, k in
+                if i > 0, let gap { Text(gap) }
+                KeyCaps(keys: k, tint: .secondary)
+            }
+        }
+        .foregroundStyle(.secondary)
+    }
+
     @ViewBuilder private var finished: some View {
-        let mac = MacKeys.current()
+        let mac = MacKeys.current(), saving = MacKeys.saving()
         title("You did it!")
         words("NinjaClipy is all set up.")
         VStack(spacing: 12) {
@@ -367,6 +379,13 @@ struct WelcomeView: View {
                 HStack { Text("Copying screenshots is switched off"); Spacer(); Button("Turn It On") { MacKeys.openSettings() } }
             }
             line("Paste with NinjaClipy", Prefs.pasteKey.text, nil)
+            if !saving.isEmpty {
+                // Longer shortcuts share their modifiers: ⌃⇧⌘3 / 4.
+                ViewThatFits(in: .horizontal) {
+                    notSupported(saving, gap: nil)
+                    notSupported(shortened(saving), gap: "/")
+                }
+            }
         }
         .font(.system(size: 14, weight: .medium)).padding(.top, 10)
         Spacer(minLength: 0)
@@ -377,6 +396,12 @@ struct WelcomeView: View {
         }
         .tint(Look.coral)
     }
+}
+
+/// Pure: ⌃⇧⌘3 and ⌃⇧⌘4 as ⌃⇧⌘3 and 4. As they are when the modifiers differ.
+func shortened(_ keys: [String]) -> [String] {
+    guard keys.count == 2, let last = keys[1].last, keys[0].dropLast() == keys[1].dropLast() else { return keys }
+    return [keys[0], String(last)]
 }
 
 /// One burst, then gone.

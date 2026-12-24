@@ -140,6 +140,7 @@ func selfTest() -> Int32 {
     func hk(_ on: Bool, _ p: [Int]) -> [String: Any] { ["enabled": on, "value": ["parameters": p.map { NSNumber(value: $0) }]] }
     check(MacKeys.describe(hk(true, [52, 21, 1_179_648])) == "⇧⌘4", "reads a Mac shortcut")
     check(MacKeys.describe(hk(false, [52, 21, 1_179_648])) == "Off" && MacKeys.describe(nil) == nil, "reads one that's off or never set")
+    check(shortened(["⌃⇧⌘3", "⌃⇧⌘4"]) == ["⌃⇧⌘3", "4"] && shortened(["⇧⌘3", "⌃⇧⌘4"]) == ["⇧⌘3", "⌃⇧⌘4"] && shortened(["⇧⌘4"]) == ["⇧⌘4"], "shortens shortcuts with the same modifiers")
 
     // Shortcuts
     check(KeyCombo.paste.text == "⌥⌘V", "writes a shortcut the Mac way")

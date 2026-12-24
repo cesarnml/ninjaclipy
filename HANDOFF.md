@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-24, 0.9.5)
+# NinjaClipy handoff (2026-12-24, 1.0.0 candidate)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
@@ -9,6 +9,11 @@ The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "th
 - **Each section sells one reason to use the app.** No internal details: paste order and "since your last paste" stay in the docs. No setup section: the app teaches setup, and the docs have the steps.
 - **The scenes** (`.scene` in `site/`) are drawn finished in the HTML. `site.js` puts them back to the first frame, starts one when all of it is on screen (or as much as fits), and adds a class per step; a click replays it.
 - `site/docs/zoom.webp` comes from the app: `--render-ui <folder> --dark` with `NINJACLIPY_SHELF` set to a folder of sample shots, `big.png`.
+
+## What changed in 1.0.0
+- **Release candidate first:** `./release.sh --beta` puts 1.0.0 on its own GitHub page only; `./release.sh --promote` makes that same build the latest and points Homebrew at it. Planned for 2026-12-25, 18:00 Bangkok, on Cesar's go. To replace the candidate: `gh release delete v1.0.0 --cleanup-tag`, delete the local tag, raise `CFBundleVersion`, release again.
+- **The last setup page** has a dimmed row, "Save screenshots (not supported)", with this Mac's keys for it (`MacKeys.saving`). Saved screenshots stay unsupported: macOS holds the file back for seconds while its preview shows, and dragging the preview away can mean no file at all.
+- The name stays NinjaClipy.
 
 ## What changed in 0.9.5
 - **Canceling the password box** after Choose Apps and Done leaves NinjaClipy on the list with "No apps". The − card (`remove`) now shows for that, and the + card comes back once it's off. macOS answers "denied" when it's on the list and "unknown" when it isn't (`IOHIDCheckAccess`), but a running app keeps its first answer, so a second copy of NinjaClipy asks and quits (`--refused`, 25 ms). Only asked after the box closes, and every 3 seconds while the − card is up. Cesar tried it for real.
@@ -62,7 +67,7 @@ Never released on its own: a slow connection stopped it twice, so it went out as
 - **No popup on switching to an agent** any more: holding the peek keys replaced it.
 - **Links:** `ninjaclipy://shelf`, `settings`, `clear` (asks first, since any web page can open a link), and `paste`, accepted only when the sender is a known launcher (`Launcher`, from the Apple event's sender pid). Settings hands them to Raycast through its quicklink import page, whose address differs between Raycast 1 and 2 (taken from raycast/ray-so). Raycast 2 takes only its own icons, and doesn't say which commands it has: one counts as added once it has been run from there.
 - Supported apps, desktop only: Claude Code (first among equals), Claude, ChatGPT/Codex, Antigravity. No terminals.
-- Naming: Cesar is thinking of "Ninja Snippy" for 1.0. Not decided; nobody has checked whether it's free.
+- Naming: settled on 2026-12-24, it stays NinjaClipy.
 
 ## What changed in 0.7.0
 - **Shelf window** (`ShelfWindow.swift`): every shot from the last 24 hours, newest first. Clicking picks what the next `⌥⌘V` pastes, saved as you click. Filters: not used yet, taken in, pasted into. Space or a popup's picture enlarges; delete one, the picked ones or all (replaces Clear Shelf). Opens with `⌃⌥⌘V` (editable, removable) or from the menu.

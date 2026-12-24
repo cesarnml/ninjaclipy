@@ -350,13 +350,20 @@ enum MacKeys {
     static func current() -> (selection: String?, screen: String?) {
         // For pictures in the docs: what a new Mac has, not this one.
         if ProcessInfo.processInfo.environment["NINJACLIPY_STOCK"] != nil { return ("⌃⇧⌘4", "⌃⇧⌘3") }
+        return (keys("31", "⌃⇧⌘4"), keys("29", "⌃⇧⌘3"))
+    }
+
+    /// The ones that save a file, whole screen first. Without those that are switched off.
+    static func saving() -> [String] {
+        if ProcessInfo.processInfo.environment["NINJACLIPY_STOCK"] != nil { return ["⇧⌘3", "⇧⌘4"] }
+        return [keys("28", "⇧⌘3"), keys("30", "⇧⌘4")].compactMap { $0 }
+    }
+
+    private static func keys(_ id: String, _ fallback: String) -> String? {
         CFPreferencesAppSynchronize("com.apple.symbolichotkeys" as CFString)
         let all = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString) as? [String: Any]
-        func keys(_ id: String, _ fallback: String) -> String? {
-            let k = describe(all?[id] as? [String: Any]) ?? fallback
-            return k == "Off" ? nil : k
-        }
-        return (keys("31", "⌃⇧⌘4"), keys("29", "⌃⇧⌘3"))
+        let k = describe(all?[id] as? [String: Any]) ?? fallback
+        return k == "Off" ? nil : k
     }
 
     /// nil when the entry says nothing (never changed: the default stands).
