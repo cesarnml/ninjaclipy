@@ -2,8 +2,7 @@ cask "ninjaclipy" do
   version "@VERSION@"
   sha256 "@SHA@"
 
-  url "https://github.com/cesarnml/ninjaclipy/releases/download/v#{version}/NinjaClipy.dmg",
-      verified: "github.com/cesarnml/ninjaclipy/"
+  url "https://github.com/cesarnml/ninjaclipy/releases/download/v#{version}/NinjaClipy.dmg"
   name "NinjaClipy"
   desc "Collects copied screenshots and pastes them all at once"
   homepage "https://ninjaclipy.vercel.app/"
