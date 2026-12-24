@@ -216,13 +216,13 @@ struct ShelfView: View {
 
     private var empty: some View {
         VStack(spacing: 10) {
-            if shelf.shots.isEmpty, let n = NSImage(named: "Ninja") { Image(nsImage: n).resizable().scaledToFit().frame(height: 190).accessibilityHidden(true) }
+            if shelf.shots.isEmpty, let n = NSImage(named: "NinjaPockets") { Image(nsImage: n).resizable().scaledToFit().frame(height: 190).accessibilityHidden(true) }
             Text(shelf.shots.isEmpty ? "No shots yet" : "None here").font(.system(size: 20, weight: .bold, design: .rounded))
             if shelf.shots.isEmpty {
                 let mac = MacKeys.current()
                 VStack(alignment: .leading, spacing: 8) {
                     if let k = mac.screen { HStack { KeyCaps(keys: k, tint: keyGreen); Text("copies the whole screen").foregroundStyle(.secondary) } }
-                    if let k = mac.selection { HStack { KeyCaps(keys: k, tint: keyGreen); Text("copies a selection").foregroundStyle(.secondary) } }
+                    if let k = mac.selection { HStack { KeyCaps(keys: k, tint: keyGreen); Text("copies part of the screen").foregroundStyle(.secondary) } }
                     if mac.selection == nil, mac.screen == nil { Button("Turn on the shortcuts…") { MacKeys.openSettings() } }
                 }
             }

@@ -1,6 +1,9 @@
-# NinjaClipy handoff (2026-12-24, 0.9.3)
+# NinjaClipy handoff (2026-12-24, 0.9.4)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
+
+## What changed in 0.9.4
+- The empty shelf has the ninja with his pockets turned out (`assets/NinjaPockets`, made the same way as `NinjaThumbs`).
 
 ## What changed in 0.9.3
 Cesar went through setup again and reworded it panel by panel.
