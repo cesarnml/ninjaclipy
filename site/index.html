@@ -4,21 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NinjaClipy: take a few screenshots, paste them all at once</title>
-<meta name="description" content="A free Mac app for people who work with agents. Copy screenshots as you go, then ⌥⌘V puts the whole batch into Claude, Codex or Antigravity, oldest first.">
+<meta name="description" content="A free Mac app for people who work with agents. Copy screenshots as you go, then ⌥⌘V puts the whole batch into Claude, Codex or Antigravity.">
 <link rel="canonical" href="https://ninjaclipy.vercel.app/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#d93a2f">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ninjaclipy.vercel.app/">
 <meta property="og:title" content="NinjaClipy: take a few screenshots, paste them all at once">
-<meta property="og:description" content="One screenshot or five, same shortcut. A free Mac app for people who work with agents.">
+<meta property="og:description" content="One shortcut attaches the whole batch to your prompt. A free Mac app for people who work with agents.">
 <meta property="og:image" content="https://ninjaclipy.vercel.app/og.jpg">
 <meta property="og:image:alt" content="Three big keys, Option, Command and V, with a small ninja standing on the V">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="rhd-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 <script defer src="site.js"></script>
-<script defer src="/ask.js"></script>
 <!-- Vercel Web Analytics: cookieless page counts. -->
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -31,6 +30,7 @@
   <symbol id="s2" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="78" rx="6" fill="#eef0f8"/><path d="M44 37H84" stroke="#2b2f63" stroke-width="6" stroke-linecap="round"/><rect x="42" y="47" width="76" height="12" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="42" y="64" width="76" height="12" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="42" y="83" width="76" height="14" rx="5" fill="#ef8a2b"/><path d="M68 90H92" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="112" r="2.6" fill="#c9cee0"/><circle cx="71" cy="112" r="2.6" fill="#2b2f63"/><circle cx="80" cy="112" r="2.6" fill="#c9cee0"/><circle cx="89" cy="112" r="2.6" fill="#c9cee0"/><circle cx="98" cy="112" r="2.6" fill="#c9cee0"/></symbol>
   <symbol id="s3" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="78" rx="6" fill="#eef0f8"/><path d="M44 37H84" stroke="#2b2f63" stroke-width="6" stroke-linecap="round"/><rect x="42" y="47" width="76" height="12" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="42" y="64" width="76" height="12" rx="4" fill="#fff" stroke="#d93a2f" stroke-width="2"/><path d="M52 88l6-10 6 10Z" fill="#d93a2f" stroke="#d93a2f" stroke-width="2" stroke-linejoin="round" transform="translate(-10 4)"/><path d="M62 88H116M62 97H98" stroke="#ef5a4c" stroke-width="4.5" stroke-linecap="round"/><circle cx="62" cy="112" r="2.6" fill="#c9cee0"/><circle cx="71" cy="112" r="2.6" fill="#c9cee0"/><circle cx="80" cy="112" r="2.6" fill="#2b2f63"/><circle cx="89" cy="112" r="2.6" fill="#c9cee0"/><circle cx="98" cy="112" r="2.6" fill="#c9cee0"/></symbol>
   <symbol id="s4" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="78" rx="6" fill="#eef0f8"/><path d="M56 43H104" stroke="#2b2f63" stroke-width="6" stroke-linecap="round"/><rect x="30" y="58" width="16" height="22" rx="4" fill="#fff" stroke="#7b61d9" stroke-width="2"/><rect x="51" y="58" width="16" height="22" rx="4" fill="#fff" stroke="#7b61d9" stroke-width="2"/><rect x="72" y="58" width="16" height="22" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="93" y="58" width="16" height="22" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="114" y="58" width="16" height="22" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><path d="M35 69H41M56 69H62" stroke="#2b2f63" stroke-width="5" stroke-linecap="round"/><path d="M64 93H96" stroke="#b3b9d2" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="112" r="2.6" fill="#c9cee0"/><circle cx="71" cy="112" r="2.6" fill="#c9cee0"/><circle cx="80" cy="112" r="2.6" fill="#c9cee0"/><circle cx="89" cy="112" r="2.6" fill="#2b2f63"/><circle cx="98" cy="112" r="2.6" fill="#c9cee0"/></symbol>
+  <symbol id="s6" viewBox="0 0 160 120"><use href="#win"/><rect x="22" y="26" width="104" height="78" rx="6" fill="#eef0f8"/><path d="M37 37H77" stroke="#2b2f63" stroke-width="6" stroke-linecap="round"/><rect x="35" y="47" width="78" height="12" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="35" y="64" width="78" height="12" rx="4" fill="#fff" stroke="#c9cee0" stroke-width="2"/><rect x="60" y="83" width="78" height="14" rx="5" fill="#ef8a2b"/><path d="M87 90H111" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="112" r="2.6" fill="#c9cee0"/><circle cx="71" cy="112" r="2.6" fill="#c9cee0"/><circle cx="80" cy="112" r="2.6" fill="#c9cee0"/><circle cx="89" cy="112" r="2.6" fill="#c9cee0"/><circle cx="98" cy="112" r="2.6" fill="#2b2f63"/></symbol>
   <symbol id="s5" viewBox="0 0 160 120"><use href="#win"/><rect x="10" y="26" width="140" height="78" rx="6" fill="#eef0f8"/><circle cx="80" cy="58" r="17" fill="#3da35d"/><path d="M72 58l6 7 11-13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M54 87H106" stroke="#2b2f63" stroke-width="6" stroke-linecap="round"/><path d="M34 40l6 5M126 38l-6 6M30 70h8M122 72h8M40 92l5-5" stroke="#ef8a2b" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="112" r="2.6" fill="#c9cee0"/><circle cx="71" cy="112" r="2.6" fill="#c9cee0"/><circle cx="80" cy="112" r="2.6" fill="#c9cee0"/><circle cx="89" cy="112" r="2.6" fill="#c9cee0"/><circle cx="98" cy="112" r="2.6" fill="#2b2f63"/></symbol>
   <symbol id="head" viewBox="0 0 36 36"><path fill-rule="evenodd" d="M21.5 2C29.06 2 35 8.5 35 17C35 27 29.06 34 21.5 34C13.94 34 8 27 8 17C8 8.5 13.94 2 21.5 2ZM14.6 12.5Q21.5 11.3 28.4 12.5Q31.9 12.5 31.9 16V19.5Q31.9 23 28.4 23Q21.5 24.2 14.6 23Q11.1 23 11.1 19.5V16Q11.1 12.5 14.6 12.5ZM18.9 16.4L14 14.2V18.8Q14 21.3 16.45 21.3Q18.9 21.3 18.9 19.3ZM24.1 16.4L29 14.2V18.8Q29 21.3 26.55 21.3Q24.1 21.3 24.1 19.3Z"/><path d="M11 8.5Q6 3.5 .5 4.5L2.5 10Q6 9.5 9.2 12.5Z"/><path d="M9 12.5Q4 13 1 19.5L5 20Q6.5 17 9 16Z"/></symbol>
 </svg>
@@ -53,8 +53,9 @@
     <div class="pitch">
       <div>
         <h1>Take a few screenshots, paste them all at once</h1>
-        <p>One shortcut puts every screenshot since your last paste into your agent, oldest first. Made for the Claude, Codex and Antigravity apps.</p>
-        <p class="get"><a class="btn" href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download for Mac</a><span>Free, for macOS 13 or later.<br>Setup takes about a minute. <a href="#setup">See how</a></span></p>
+        <p>Your Mac’s clipboard only holds one screenshot at a time. NinjaClipy holds the whole batch, and one shortcut attaches them to your prompt.</p>
+        <p>Made for the Claude, Codex and Antigravity apps.</p>
+        <p class="get"><a class="btn" href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download for Mac</a><span>Free, for macOS 13 or later.<br>Setup takes about a minute.</span></p>
       </div>
       <div class="agent" role="img" aria-label="A coding agent's app. The agent says the signup page is running and asks what to change. In the message box are three screenshots of the signup and three notes: the logo is too big, make this button blue, what does this error even mean?">
         <div class="side"><i></i><i></i><i></i><b>Signup page</b><span>Dark mode</span><span>Flaky tests</span><span>Fix the footer</span></div>
@@ -72,83 +73,61 @@
 </div>
 
 <main>
-<section class="how" id="how"><div class="wrap">
-  <h2>One screenshot or five, same shortcut</h2>
-  <p class="lead">Keep using your Mac’s own shortcuts for copying a screenshot, whole screen or selection.</p>
-  <div class="pair">
-    <figure>
-      <div class="agent small" aria-hidden="true"><div class="talk"><div class="mine"><div class="shots"><svg><use href="#s2"/></svg></div><p>Can this button be blue?</p></div><p class="says">Done. It’s blue now.</p></div></div>
-      <figcaption><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd><span>One screenshot</span></figcaption>
-    </figure>
-    <figure>
-      <div class="agent small" aria-hidden="true"><div class="talk"><div class="mine"><div class="shots five"><svg><use href="#s1"/></svg><svg><use href="#s2"/></svg><svg><use href="#s3"/></svg><svg><use href="#s4"/></svg><svg><use href="#s5"/></svg></div><p>Here’s the whole signup, start to finish. My notes on each step are below.</p></div><p class="says">Got all five, in order. Starting with the logo.</p></div></div>
-      <figcaption><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd><span>Five screenshots</span></figcaption>
-    </figure>
+<section class="how" id="how"><div class="wrap split">
+  <div>
+    <h2>Smart enough to skip duplicates</h2>
+    <p class="lead">Before it pastes, NinjaClipy checks which screenshots are already in your prompt and adds only what’s missing.</p>
   </div>
-  <div class="notes">
-    <div>
-      <div class="toast" aria-hidden="true"><svg><use href="#s2"/></svg><span>2 of 3</span><em>✓</em></div>
-      <h3>You know what you’ll paste</h3>
-      <p>Each shot pops up as you copy it, with the count in the menu bar. Hold ⌥⌘ to flip through the batch, and uncheck any you don’t want.</p>
-    </div>
-    <div>
-      <div class="toast" aria-hidden="true"><kbd>⌘</kbd><kbd>V</kbd><span>still yours</span></div>
-      <h3>Your clipboard stays yours</h3>
-      <p>One press pastes the batch, then whatever you had copied goes back. macOS asks you to allow the paste once; NinjaClipy shows you where to click.</p>
-    </div>
-    <div>
-      <div class="toast" aria-hidden="true"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd><span>again</span></div>
-      <h3>Press again, no doubles</h3>
-      <p>It looks at what’s already attached to your message and adds only what’s missing. Switch to another agent and the whole batch goes there too.</p>
-    </div>
-  </div>
+  <button class="scene dupes" type="button" disabled aria-label="Two of three screenshots are already in the prompt. The shortcut adds the third, and NinjaClipy says: Added 1. The other 2 were already there.">
+    <span class="box"><span class="shots"><svg><use href="#s1"/></svg><svg><use href="#s2"/></svg><svg><use href="#s3"/></svg></span><span class="note">Three things on the signup page.</span><span class="tools"><span class="plus">+</span><span class="chip">my-app</span><span class="chip">main</span><span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span></span>
+    <span class="under"><span class="caps"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd></span>
+    <span class="popup"><img src="peek.webp" width="164" height="96" alt=""><b>Added 1</b><span>The other 2 were already there.</span></span></span>
+  </button>
 </div></section>
 
-<section class="peek"><div class="wrap">
-  <div>
-    <h2>Everything you copied today, on one shelf</h2>
-    <p>Pick any shots from the last 24 hours and paste them together. Filter by the app you took them in, or point at one and press Space to see it large.</p>
-    <p><a class="more" href="/docs">Read the docs</a></p>
+<section class="tweak"><div class="wrap">
+  <div class="top">
+    <h2>Edit the whole batch before you paste</h2>
+    <p>Hold <kbd class="k">⌥</kbd><kbd class="k">⌘</kbd> to bring up the NinjaClipy Popup, then click it to open NinjaClipy Zoom. Press <kbd class="x">X</kbd> to exclude a screenshot you don’t need. Press <kbd class="p">P</kbd> to draw on one, like a circle around the button that’s three pixels off.</p>
   </div>
-  <img src="docs/shelf.webp" width="2080" height="1400" alt="The shelf: five screenshots, three of them picked for the next paste" loading="lazy">
-</div><div class="wrap flip">
-  <div>
-    <h2>Circle the part you mean</h2>
-    <p>Open a shot large, press P and draw. There’s nothing to save: the next paste has your circle on it, and the untouched picture stays underneath.</p>
-  </div>
-  <img src="docs/zoom.webp" width="1800" height="1157" alt="A screenshot of an error message with the red line circled by hand" loading="lazy">
+  <button class="scene zoom" type="button" data-at="5" disabled aria-label="Clicking the NinjaClipy Popup opens NinjaClipy Zoom, then flipping through five screenshots, leaving one out, and circling a crooked button on the last one.">
+    <span class="peekup"><img src="peek.webp" width="164" height="96" alt=""><span class="caps"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd></span><i class="x"></i><span class="shot"><svg><use href="#s1"/></svg><i class="check"></i><b>1 of 5</b></span></span>
+    <span class="cursor"><svg class="arrow" viewBox="0 0 20 28"><path d="M2 2v20l5-4.6 3.4 7.8 3.6-1.6-3.4-7.6H18Z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+    <span class="win"><span class="big"><svg><use href="#s1"/></svg><svg><use href="#s2"/></svg><svg><use href="#s3"/></svg><svg><use href="#s4"/></svg><svg><use href="#s6"/></svg><svg class="pen" viewBox="0 0 160 120"><path pathLength="1" d="M112 74C82 71 50 78 49 90C48 103 84 107 112 105C139 103 151 96 149 87C147 77 118 73 90 76"/></svg><i class="prev"></i><i class="next"></i></span>
+    <span class="bar">
+      <span class="state"><span class="in"><i></i><b>Included</b><kbd>X</kbd><span>Exclude</span></span><span class="out"><i></i><b>Not included</b><kbd>A</kbd><span>Include</span></span></span>
+      <span class="strip"><svg><use href="#s1"/></svg><svg><use href="#s2"/></svg><svg><use href="#s3"/></svg><svg><use href="#s4"/></svg><svg><use href="#s6"/></svg></span>
+      <span class="end"><span class="pencil"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18Z" fill="#fff"/></svg></span><span class="close">Close <kbd>Esc</kbd></span></span>
+    </span>
+    </span>
+  </button>
 </div></section>
 
-<section class="gone"><div class="wrap">
-  <div class="hide" aria-hidden="true"><img src="ninja.webp" width="688" height="768" alt="" loading="lazy"><span class="key"></span></div>
+<section class="gone"><div class="wrap split flip">
   <div>
-    <h2>Then it disappears</h2>
-    <p>Shots wait in NinjaClipy’s own folder and are deleted after 24 hours. Your Desktop and Screenshots folder are never touched.</p>
-    <p>They stay on your Mac until you paste them. NinjaClipy goes online only to look for its own updates, and you can switch that off.</p>
-    <p>Want to keep the shots? Press the same shortcut in a Finder folder.</p>
+    <h2>Everything you copied today, gone tomorrow</h2>
+    <p class="lead">NinjaClipy Shelf deletes your screenshots after 24 hours, so they never pile up. Until then, drag the ones you need into any app, or into a folder to keep them.</p>
   </div>
-</div></section>
-
-<section class="setup" id="setup"><div class="wrap">
-  <details>
-  <summary><h2>What setup looks like</h2></summary>
-  <p>macOS says scary things about every app that can paste for you. NinjaClipy keeps your data private. Always.</p>
-  <p>NinjaClipy is safe. Your agent can check the code for you. <button class="ask" type="button" data-q="Read the source code of NinjaClipy, a Mac app: https://github.com/cesarnml/ninjaclipy
-It asks for macOS's Accessibility permission. In plain words: what does it do with that, what does it save, what does it send anywhere, and is there anything I should worry about?">Copy safety review prompt</button></p>
-  <ol class="steps"><li><img src="/setup/ask.webp" width="920" height="1080" alt="NinjaClipy asking for your permission to paste" loading="lazy"><h3>He asks once</h3><p>Open NinjaClipy and click Show Me How.</p></li><li><img src="/setup/plus.webp" width="576" height="392" alt="The plus button under the list, with NinjaClipy in its menu" loading="lazy"><h3>Click +, then add NinjaClipy</h3><p>He stands beside System Settings and shows you each button.</p></li><li><img src="/setup/thisOne.webp" width="576" height="392" alt="Override System Protections with a green check, Choose Apps with a red X" loading="lazy"><h3>Click Override System Protections</h3><p>Don’t click the blue button.</p></li><li><img src="/setup/locks.webp" width="576" height="392" alt="Five OK buttons marked 1, and the Allow button marked 2" loading="lazy"><h3>Click OK five times, then Allow</h3><p>The locks turn red, and that’s normal.</p></li><li><img src="/setup/allow.webp" width="576" height="392" alt="macOS asking for a fingerprint or password" loading="lazy"><h3>Use Touch ID or your password</h3><p>Last step. This lets NinjaClipy paste for you.</p></li><li><img src="/setup/done.webp" width="920" height="1080" alt="The ninja with two thumbs up and confetti, over the shortcuts to copy the screen and paste" loading="lazy"><h3>You did it!</h3><p>NinjaClipy is all set up.</p></li></ol>
-  <p class="fine">Before macOS 27.3 it’s a single switch.</p>
-  </details>
+  <button class="scene shelf" type="button" disabled aria-label="On the shelf, two screenshots are already picked. A rectangle picks two more, and all four are dragged into a prompt.">
+    <span class="window">
+      <span class="head"><b>Shelf</b><b>Settings</b><b>About</b><img src="peek.webp" width="164" height="96" alt=""></span>
+      <span class="grid"><span class="cell"><span><svg><use href="#s2"/></svg></span><small>4:22 PM</small></span><span class="cell"><span><svg><use href="#s5"/></svg></span><small>3:05 PM</small></span><span class="cell"><span><svg><use href="#s3"/></svg></span><small>1:40 PM</small></span><span class="cell"><span><svg><use href="#s6"/></svg></span><small>1:38 PM</small></span><span class="cell"><span><svg><use href="#s1"/></svg></span><small>11:16 AM</small></span><span class="cell"><span><svg><use href="#s4"/></svg></span><small>10:02 AM</small></span><span class="cell"><span><svg><use href="#s5"/></svg></span><small>9:31 AM</small></span></span>
+      <span class="foot"><i></i><b class="two">2 picked</b><b class="three">3 picked</b><b class="four">4 picked</b></span>
+      <span class="band"><i></i></span>
+    </span>
+    <span class="box"><span class="shots"><svg><use href="#s1"/></svg><svg><use href="#s6"/></svg><svg><use href="#s3"/></svg><svg><use href="#s2"/></svg></span><span class="note">Same bugs here. Fix them too.</span><span class="tools"><span class="plus">+</span><span class="chip">my-app</span><span class="chip">main</span><span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span></span>
+    <kbd class="shift">⇧</kbd>
+    <span class="cursor"><span class="held"><svg><use href="#s1"/></svg><svg><use href="#s6"/></svg><svg><use href="#s3"/></svg><svg><use href="#s2"/></svg></span><svg class="arrow" viewBox="0 0 20 28"><path d="M2 2v20l5-4.6 3.4 7.8 3.6-1.6-3.4-7.6H18Z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+  </button>
 </div></section>
 
 <section class="creed"><div class="wrap">
   <h2>What NinjaClipy believes</h2>
-  <p>Showing beats describing.<br>
-  One screenshot or five, same shortcut.<br>
-  Order matters. Oldest first.<br>
-  A screenshot for a chat is not a file.<br>
-  Unless you want to keep it. Then save it.<br>
-  Your folders are yours.<br>
-  Do one thing. Then disappear.</p>
+  <p>Prompts work better with screenshots.<br>
+  Pasting several of them shouldn’t be a chore.<br>
+  Managing screenshots is NinjaClipy’s job.<br>
+  A good utility adds to your Mac without getting in its way.<br>
+  Your screenshots are nobody else’s business.</p>
 </div></section>
 </main>
 
