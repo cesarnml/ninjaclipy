@@ -51,12 +51,14 @@ struct BigView: View {
                 Button { toggle(s) } label: {
                     HStack(spacing: 7) {
                         Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Look.coral : .secondary)
-                        Text(on ? "In the next paste" : "Left out").foregroundStyle(on ? .primary : .secondary)
+                        Text(on ? "Included" : "Not included").foregroundStyle(on ? .primary : .secondary)
                     }
                     .font(.headline).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help(on ? "Click to leave it out" : "Click to put it in")
-                KeyCaps(keys: "↩")
+                .buttonStyle(.plain).help(on ? "Click to exclude it from the next paste" : "Click to include it in the next paste")
+                // The key that would change something, and what it does.
+                Button { toggle(s) } label: { HStack(spacing: 7) { KeyCaps(keys: on ? "X" : "A"); Text(on ? "Exclude" : "Include") }.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
             }
             .frame(width: 300, alignment: .leading)  // the strip doesn't move when the words change
             if shots.count > 1 { Strip(shots: shots, flip: flip, url: small, picked: picked) } else { Spacer() }
@@ -119,7 +121,7 @@ private struct StripShot: View {
         }
         .buttonStyle(.plain).animation(.easeOut(duration: 0.12), value: here)
         .task(id: "\(url.path)\(stamp)") { image = await Thumbs.load(url, stamp: stamp, size: 160) }
-        .accessibilityLabel(out ? "Shot, left out" : "Shot").accessibilityAddTraits(here ? .isSelected : [])
+        .accessibilityLabel(out ? "Shot, not included" : "Shot").accessibilityAddTraits(here ? .isSelected : [])
     }
 }
 
@@ -212,10 +214,14 @@ final class Viewer: NSObject, NSWindowDelegate {
         p.onKey = { [weak self] e in
             guard let self else { return false }
             var letter = e.charactersIgnoringModifiers?.lowercased() ?? ""
-            if letter.unicodeScalars.first?.isASCII != true { letter = [6: "z", 35: "p"][e.keyCode] ?? "" }  // Thai and others: by the key's place
+            if letter.unicodeScalars.first?.isASCII != true { letter = [0: "a", 6: "z", 7: "x", 35: "p"][e.keyCode] ?? "" }  // Thai and others: by the key's place
             if e.modifierFlags.intersection([.command, .option, .control, .shift]) == .command, letter == "z" { undo(); return true }
             guard e.modifierFlags.isDisjoint(with: [.command, .option, .control]) else { return false }
             if letter == "p" { if !e.isARepeat { self.model.pen.toggle() }; return true }
+            if letter == "x" || letter == "a" {  // out, or in: pressing again changes nothing
+                if let id = flip.at, self.shelf?.bundle.contains(id) == (letter == "x") { toggle(id) }
+                return true
+            }
             switch e.keyCode {
             case 53, 49: if !e.isARepeat { self.close() }                                        // Esc, Space
             case 123: flip.go(-1)                                                                // ←
