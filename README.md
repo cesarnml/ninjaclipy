@@ -41,7 +41,7 @@ It's early days. If something feels off, [tell me](https://github.com/cesarnml/n
 **Why does macOS warn me about it?**
 To paste for you, NinjaClipy needs a permission macOS describes as controlling your whole Mac, and it says so in red. It says that about every app that can press a key for you. NinjaClipy keeps your data private. Always: it never sends your screenshots anywhere. Pasting hands them to the app you chose, and that's all.
 
-Setup takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/#setup). Until you allow it, NinjaClipy does nothing at all.
+Setup takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/#setup). Until you allow it, no screenshots are kept and the shortcuts are off.
 
 **Is it safe?**
 Yes. Ask your agent to check:
