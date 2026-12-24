@@ -4,7 +4,8 @@
 # Builds, notarizes and staples the app, then publishes it as a GitHub release: a DMG to download,
 # plus the zip and feed (appcast.xml) that installed copies update from. Then points the Homebrew
 # cask at the DMG. Bump both versions in Info.plist, commit and push first.
-# --beta: a pre-release. New downloads get it; installed copies aren't offered it until --promote.
+# --beta: a pre-release, only on its own GitHub page. The site's download, installed copies and Homebrew
+# stay on the last release until --promote.
 #
 # Needs: the Developer ID cert, a notarytool keychain profile (NOTARY_PROFILE, default speakit),
 # the "ninjaclipy" Sparkle key in the login keychain, uv, and gh logged in.
@@ -19,10 +20,28 @@ die() { echo "release: $*" >&2; exit 1; }
 again() { local n; for n in 1 2 3 4; do "$@" && return; echo "release: try $n didn't work" >&2; sleep 5; done; return 1; }
 info() { /usr/libexec/PlistBuddy -c "Print $1" Info.plist; }
 
+# Homebrew: brew install --cask cesarnml/ninjaclipy/ninjaclipy
+# Points the cask at the DMG that's on the release.
+cask() {
+  local v tap=build/homebrew-ninjaclipy dl=build/cask-dmg
+  v=$(info CFBundleShortVersionString)
+  rm -rf "$tap" "$dl"
+  if again gh release download "v$v" --repo "$REPO" --pattern NinjaClipy.dmg --dir "$dl" --clobber \
+    && gh repo clone cesarnml/homebrew-ninjaclipy "$tap" -- -q; then
+    mkdir -p "$tap/Casks"
+    sed -e "s/@VERSION@/$v/" -e "s/@SHA@/$(shasum -a 256 "$dl/NinjaClipy.dmg" | cut -d' ' -f1)/" assets/ninjaclipy.rb > "$tap/Casks/ninjaclipy.rb"
+    git -C "$tap" add Casks/ninjaclipy.rb
+    git -C "$tap" commit -qm "NinjaClipy $v" && git -C "$tap" push -q && echo "Homebrew cask is at $v"
+  else
+    echo "release: the Homebrew cask wasn't updated" >&2
+  fi
+}
+
 BETA=
 if [ "${1:-}" = --beta ]; then BETA=1; shift; fi
 if [ "${1:-}" = --promote ]; then
   gh release edit "v$(info CFBundleShortVersionString)" --repo "$REPO" --prerelease=false --latest
+  cask
   exit
 fi
 [ $# -gt 0 ] || die 'say what changed: ./release.sh "Fixed X"'
@@ -94,14 +113,4 @@ else gh release edit "$TAG" --repo "$REPO" --draft=false --latest; fi
 git fetch -q --tags origin
 echo "released $TAG"
 
-# Homebrew: brew install --cask cesarnml/ninjaclipy/ninjaclipy
-TAP=build/homebrew-ninjaclipy
-rm -rf "$TAP"
-if gh repo clone cesarnml/homebrew-ninjaclipy "$TAP" -- -q; then
-  mkdir -p "$TAP/Casks"
-  sed -e "s/@VERSION@/$VERSION/" -e "s/@SHA@/$(shasum -a 256 "$DMG" | cut -d' ' -f1)/" assets/ninjaclipy.rb > "$TAP/Casks/ninjaclipy.rb"
-  git -C "$TAP" add Casks/ninjaclipy.rb
-  git -C "$TAP" commit -qm "NinjaClipy $VERSION" && git -C "$TAP" push -q && echo "Homebrew cask is at $VERSION"
-else
-  echo "release: the Homebrew cask wasn't updated" >&2
-fi
+if [ -n "$BETA" ]; then echo "Homebrew waits for --promote"; else cask; fi
