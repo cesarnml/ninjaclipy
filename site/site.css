@@ -191,7 +191,7 @@ kbd { display: inline-grid; place-items: center; width: 46px; height: 46px; bord
 /* ── The setup steps, in the docs ── */
 .steps { list-style: none; counter-reset: s; margin: 34px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px 24px; }
 .steps img { display: block; width: 100%; height: auto; aspect-ratio: 288 / 196; object-fit: contain; border-radius: 12px; background: #262626; }
-.steps img[height="1080"] { background: #12142a; }
+.steps img[height="1180"] { background: #12142a; }
 .steps h3 { margin-top: 16px; } .steps h3::before { counter-increment: s; content: counter(s) ". "; color: var(--red); }
 .steps p { margin-top: 4px; }
 .fine { font-size: 16px; opacity: .75; }

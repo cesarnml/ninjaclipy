@@ -306,7 +306,7 @@ struct WelcomeView: View {
     let done: (_ login: Bool) -> Void
     @State var login: Bool
     @State var asked = false   // the prompt has been copied
-    static let size = NSSize(width: 460, height: 540)
+    static let size = NSSize(width: 460, height: 590)
 
     var body: some View {
         let _ = model.tick
@@ -356,16 +356,20 @@ struct WelcomeView: View {
         HStack { Text(what); Spacer(); KeyCaps(keys: keys, tint: tint) }
     }
 
-    private func notSupported(_ keys: [String], gap: String?) -> some View {
-        HStack(spacing: gap == nil ? 10 : 6) {
-            (Text("Save screenshots ") + Text("(not supported)").font(.system(size: 12))).lineLimit(1)
-            Spacer(minLength: 0)
-            ForEach(Array(keys.enumerated()), id: \.offset) { i, k in
-                if i > 0, let gap { Text(gap) }
-                KeyCaps(keys: k, tint: .secondary)
-            }
+    /// The Mac's shortcuts that NinjaClipy doesn't work with, in the same words as the ones above it.
+    @ViewBuilder private func notSupported(screen: String?, selection: String?) -> some View {
+        let off = Color.primary.opacity(0.4)
+        HStack(spacing: 12) {
+            Rectangle().fill(.primary.opacity(0.14)).frame(height: 1)
+            Text("Not supported").font(.system(size: 12)).foregroundStyle(.secondary).fixedSize()
+            Rectangle().fill(.primary.opacity(0.14)).frame(height: 1)
         }
-        .foregroundStyle(.secondary)
+        .padding(.top, 6)
+        Group {
+            if let k = screen { line("Save the whole screen", k, off) }
+            if let k = selection { line("Save part of the screen", k, off) }
+        }
+        .fontWeight(.regular).foregroundStyle(off)
     }
 
     @ViewBuilder private var finished: some View {
@@ -379,13 +383,7 @@ struct WelcomeView: View {
                 HStack { Text("Copying screenshots is switched off"); Spacer(); Button("Turn It On") { MacKeys.openSettings() } }
             }
             line("Paste with NinjaClipy", Prefs.pasteKey.text, nil)
-            if !saving.isEmpty {
-                // Longer shortcuts share their modifiers: ⌃⇧⌘3 / 4.
-                ViewThatFits(in: .horizontal) {
-                    notSupported(saving, gap: nil)
-                    notSupported(shortened(saving), gap: "/")
-                }
-            }
+            if saving.screen != nil || saving.selection != nil { notSupported(screen: saving.screen, selection: saving.selection) }
         }
         .font(.system(size: 14, weight: .medium)).padding(.top, 10)
         Spacer(minLength: 0)
@@ -396,12 +394,6 @@ struct WelcomeView: View {
         }
         .tint(Look.coral)
     }
-}
-
-/// Pure: ⌃⇧⌘3 and ⌃⇧⌘4 as ⌃⇧⌘3 and 4. As they are when the modifiers differ.
-func shortened(_ keys: [String]) -> [String] {
-    guard keys.count == 2, let last = keys[1].last, keys[0].dropLast() == keys[1].dropLast() else { return keys }
-    return [keys[0], String(last)]
 }
 
 /// One burst, then gone.

@@ -353,10 +353,10 @@ enum MacKeys {
         return (keys("31", "⌃⇧⌘4"), keys("29", "⌃⇧⌘3"))
     }
 
-    /// The ones that save a file, whole screen first. Without those that are switched off.
-    static func saving() -> [String] {
-        if ProcessInfo.processInfo.environment["NINJACLIPY_STOCK"] != nil { return ["⇧⌘3", "⇧⌘4"] }
-        return [keys("28", "⇧⌘3"), keys("30", "⇧⌘4")].compactMap { $0 }
+    /// The ones that save a file. nil where it's switched off.
+    static func saving() -> (selection: String?, screen: String?) {
+        if ProcessInfo.processInfo.environment["NINJACLIPY_STOCK"] != nil { return ("⇧⌘4", "⇧⌘3") }
+        return (keys("30", "⇧⌘4"), keys("28", "⇧⌘3"))
     }
 
     private static func keys(_ id: String, _ fallback: String) -> String? {

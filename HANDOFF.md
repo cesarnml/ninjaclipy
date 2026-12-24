@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-24, 1.0.0 candidate)
+# NinjaClipy handoff (2026-12-24, 1.0.0)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
@@ -11,8 +11,8 @@ The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "th
 - `site/docs/zoom.webp` comes from the app: `--render-ui <folder> --dark` with `NINJACLIPY_SHELF` set to a folder of sample shots, `big.png`.
 
 ## What changed in 1.0.0
-- **Release candidate first:** `./release.sh --beta` puts 1.0.0 on its own GitHub page only; `./release.sh --promote` makes that same build the latest and points Homebrew at it. Planned for 2026-12-25, 18:00 Bangkok, on Cesar's go. To replace the candidate: `gh release delete v1.0.0 --cleanup-tag`, delete the local tag, raise `CFBundleVersion`, release again.
-- **The last setup page** has a dimmed row, "Save screenshots (not supported)", with this Mac's keys for it (`MacKeys.saving`). Saved screenshots stay unsupported: macOS holds the file back for seconds while its preview shows, and dragging the preview away can mean no file at all.
+- **Out since 2026-12-24, not announced yet:** the website, updates and Homebrew all give 1.0.0. Cesar's LinkedIn post comes on or after Christmas. For a test version first: `./release.sh --beta`, then `./release.sh --promote`.
+- **The last setup page** has a "Not supported" divider, and under it the save shortcuts, dimmed, in the same words as the copy ones above (`MacKeys.saving`). The setup window is 590 points tall to fit it. Saved screenshots stay unsupported: macOS holds the file back for seconds while its preview shows, and dragging the preview away can mean no file at all.
 - The name stays NinjaClipy.
 
 ## What changed in 0.9.5
