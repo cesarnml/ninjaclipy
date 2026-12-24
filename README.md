@@ -16,7 +16,7 @@ NinjaClipy lets you copy all four first. Then press **Option + Command + V** and
 2. **Press Option + Command + V** in Claude, Codex, Antigravity, or wherever you're typing. They all go in.
 3. **That's it.** There's nothing to clean up. Shots delete themselves after 24 hours.
 
-Not sure what you're about to paste? Hold **Option + Command** for a moment and NinjaClipy shows you. Point at it and flip through with the arrow keys, click a check mark to leave a shot out, or click the picture to see it large. You can drag them from there too.
+Not sure what you're about to paste? Hold **Option + Command** for a moment and NinjaClipy shows you. Point at it and flip through with the arrow keys, click a check mark to leave a shot out, or click the picture to open it in NinjaClipy Zoom. You can drag them from there too.
 
 Press again after adding a few more, and only the ones that aren't in your message yet go in.
 
@@ -41,7 +41,7 @@ It's early days. If something feels off, [tell me](https://github.com/cesarnml/n
 **Why does macOS warn me about it?**
 To paste for you, NinjaClipy needs a permission macOS describes as controlling your whole Mac, and it says so in red. It says that about every app that can press a key for you. NinjaClipy keeps your data private. Always: it never sends your screenshots anywhere. Pasting hands them to the app you chose, and that's all.
 
-Setup takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/#setup). Until you allow it, no screenshots are kept and the shortcuts are off.
+Setup takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/docs#start). Until you allow it, no screenshots are kept and the shortcuts are off.
 
 **Is it safe?**
 Yes. Ask your agent to check:
@@ -58,10 +58,10 @@ The ones you copy. On a Mac with standard settings that's Control + Shift + Comm
 Not in the Claude, ChatGPT and Antigravity apps, Claude Code and Codex included. When you press the shortcut, NinjaClipy reads the names of the pictures already attached to your message and adds only what's missing. If you pasted your latest one with Command + V, it leaves that one out too, and pressing again adds it anyway. The names are never saved or sent. Other apps don't say what's attached, so there it stops a repeat once and pastes if you press again.
 
 **Can I choose which shots to paste?**
-Yes. Press Control + Option + Command + S, or choose Show Shelf from the menu bar icon, to see everything you copied in the last 24 hours. Click the ones you want, or draw a rectangle around them, then press Option + Command + V in your chat. Point at one and press Space to see it large. You can also drag them out, or delete them.
+Yes. Press Control + Option + Command + S, or choose Show Shelf from the menu bar icon, to see everything you copied in the last 24 hours. Click the ones you want, or draw a rectangle around them, then press Option + Command + V in your chat. Point at one and press Space to open it in NinjaClipy Zoom. You can also drag them out, or delete them.
 
 **Can I circle something?**
-Yes. Open a shot large, press P and draw on it. There's nothing to save, Command + Z takes back a line, and the untouched picture stays underneath. If you'd already sent that shot, the drawn one goes in with your next paste.
+Yes. Open a shot in NinjaClipy Zoom, press P and draw on it. There's nothing to save, Command + Z takes back a line, and the untouched picture stays underneath. If you'd already sent that shot, the drawn one goes in with your next paste.
 
 **Can I change the popups?**
 Yes. Settings has their size and where they show up: bottom right, bottom center or near your cursor. You can also turn them off, and then you only see one when you ask for it or a paste needs you.
