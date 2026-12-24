@@ -1,6 +1,15 @@
-# NinjaClipy handoff (2026-12-24, 0.9.4)
+# NinjaClipy handoff (2026-12-24, 0.9.5)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
+
+## What changed in 0.9.5
+- **Canceling the password box** after Choose Apps and Done leaves NinjaClipy on the list with "No apps". The − card (`remove`) now shows for that, and the + card comes back once it's off. macOS answers "denied" when it's on the list and "unknown" when it isn't (`IOHIDCheckAccess`), but a running app keeps its first answer, so a second copy of NinjaClipy asks and quits (`--refused`, 25 ms). Only asked after the box closes, and every 3 seconds while the − card is up. Cesar tried it for real.
+- **Settings appear once setup has been finished** (`Prefs.setupDone`) and stay, even if the permission goes. Until then the menu is Finish Setup and Quit (and an update, if there is one). After that a lost permission says Fix Permission.
+- **Permissions get plain facts,** no jokes: the banner in Settings, the three popups, the docs.
+- **The welcome window's prompt** has a line of text and a real button, Copy Safety Review Prompt.
+- **The empty shelf** no longer says "Click the shots you want to paste".
+- Testing with another app that has NinjaClipy's bundle ID takes its place under Recently Requested in System Settings. Delete it, `lsregister -u` it, and `tccutil reset Accessibility com.cesar.NinjaClipy`.
+- Next: Cesar uses this for a while, the landing page's words and animation get another pass, then 1.0.
 
 ## What changed in 0.9.4
 - The empty shelf has the ninja with his pockets turned out (`assets/NinjaPockets`, made the same way as `NinjaThumbs`).
@@ -9,7 +18,7 @@ Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`
 Cesar went through setup again and reworded it panel by panel.
 - **Every card's heading is the thing to do,** in the words on the button. No "this one", no riddles. The line at the bottom answers macOS's warning: "NinjaClipy keeps your data private. Always." Replaces "Don't trust us?" and the no-recording line in setup.
 - **The password box has its own card.** It's a window of System Settings too, 260 wide (321 tall when removing, about 335 when allowing). Over the five locks it's the last step (`allow`); otherwise macOS is taking NinjaClipy off the list (`takeOff`).
-- **Choose Apps, then Done:** with no app picked, macOS itself asks for the password to remove NinjaClipy. After that the + card comes back (`again`); if macOS still has it on the list, the − card (`remove`). Leaving the wrong-door or password card waits a second, so nothing flickers. Not yet seen for real: what macOS answers after a cancel. `again` covers both.
+- **Choose Apps, then Done:** with no app picked, macOS itself asks for the password to remove NinjaClipy. After that the + card comes back (`again`); if macOS still has it on the list, the − card (`remove`). Leaving the wrong-door or password card waits a second, so nothing flickers.
 - **The five locks play as a loop** (`LocksPicture`), about 3% of one core while showing. Reduce Motion and the website get a numbered still.
 - **One last page instead of two:** thumbs up, one burst of confetti, the shortcuts, Open at login. No test screenshot, no Raycast (it's in Settings).
 - Popups start small and in the bottom right corner. Anyone who never chose gets that too.

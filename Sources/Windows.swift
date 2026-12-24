@@ -53,9 +53,9 @@ struct SettingsView: View {
 
     private var permission: some View {
         HStack(spacing: 14) {
-            Text("He's asleep until macOS lets him paste.").font(.system(size: 15, weight: .bold, design: .rounded))
+            Text("NinjaClipy needs your permission to paste.").font(.system(size: 15, weight: .bold, design: .rounded))
             Spacer()
-            Button("Finish Setup") { app?.welcome.show() }.controlSize(.large)
+            Button("Fix Permission") { app?.welcome.show() }.controlSize(.large)
         }
         .foregroundStyle(.white).padding(.horizontal, 18).frame(height: 60)
         .background(RoundedRectangle(cornerRadius: 14).fill(Look.header))

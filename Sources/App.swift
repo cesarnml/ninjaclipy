@@ -152,19 +152,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func settleAwake() {
         statusItem.button?.appearsDisabled = !awake
+        if !Prefs.setupDone, awake || Prefs.wasAllowed { Prefs.setupDone = true; NSApp.mainMenu = mainMenu(); main.model.objectWillChange.send() }  // now with Settings
         refreshHotKeys()
         showCount()
         if awake { Prefs.wasAllowed = true; return }
         // Taking it off the list to add it again is part of setup, not news.
         guard Prefs.wasAllowed, !guide.running else { popup.hideNow(); return }
         Prefs.wasAllowed = false  // said once
-        popup.show(PopupContent(title: "macOS switched off NinjaClipy's permission", detail: "He's asleep until you allow it again. Your shelf is still here.", action: "Wake Him Up"),
+        popup.show(PopupContent(title: "NinjaClipy lost its permission to paste", detail: "It can't paste until you allow it again. Your shelf is still here.", action: "Fix Permission"),
                    at: .pointer, seconds: 12, action: { [weak self] in self?.guide.start() })
     }
 
     /// Allowed for some apps, and this isn't one of them.
     func showNotHere(_ app: NSRunningApplication) {
-        popup.show(PopupContent(title: "I'm not allowed in \(app.localizedName ?? "here") yet", detail: "macOS only lets me into the apps you picked.", action: "Let Me In", shake: true),
+        popup.show(PopupContent(title: "NinjaClipy doesn't have permission to paste in \(app.localizedName ?? "this app")", detail: "You've only allowed it in some apps.", action: "Fix Permission", shake: true),
                    at: .typing(app), seconds: 8, action: { [weak self] in self?.guide.start(for: app.bundleIdentifier) })
     }
 
@@ -211,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The Dock icon was clicked.
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows, !main.unminimize() { showShelf() }
+        if !hasVisibleWindows, !main.unminimize() { if Prefs.setupDone || !shelf.shots.isEmpty { showShelf() } else { welcome.show() } }
         return true
     }
 
@@ -495,7 +496,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 putClipboardBack(after: 0)
                 if !PastePermission.forEverything, NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier {
                     // Let into just this app, it can only choose Paste from the menu, and there isn't one here.
-                    popup.show(PopupContent(title: "I can't press Paste in \(app.localizedName ?? "this app")", detail: "It works if macOS lets me in everywhere.", action: "Show Me How", shake: true),
+                    popup.show(PopupContent(title: "NinjaClipy can't paste in \(app.localizedName ?? "this app")", detail: "It needs permission for all apps to paste there.", action: "Fix Permission", shake: true),
                                at: .typing(app), seconds: 8, action: { [weak self] in self?.guide.start() })
                     return
                 }
@@ -578,7 +579,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let k = Prefs.pasteKey
                 if k.key.count == 1 { paste.keyEquivalent = k.key.lowercased(); paste.keyEquivalentModifierMask = k.flags }
             }
-        } else { add(menu, "Finish Setup…", #selector(showWelcome)) }
+        } else { add(menu, Prefs.setupDone ? "Fix Permission…" : "Finish Setup…", #selector(showWelcome)) }
         if awake || !shelf.shots.isEmpty {
             let open = add(menu, "Show Shelf" + (shelf.shots.isEmpty ? "" : " (\(shelf.shots.count))"), #selector(showShelf))
             if awake, let k = Prefs.shelfKey, k.key.count == 1 { open.keyEquivalent = k.key.lowercased(); open.keyEquivalentModifierMask = k.flags }
@@ -586,7 +587,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !failedKeys.isEmpty { plain("⚠︎ \(failedKeys.joined(separator: ", ")) taken by another app") }
         menu.addItem(.separator())
         if let v = updates.ready { add(menu, "Install NinjaClipy \(v)…", #selector(checkForUpdates)) }
-        add(menu, "Settings…", #selector(showSettings))
+        if Prefs.setupDone { add(menu, "Settings…", #selector(showSettings)) }
         menu.addItem(NSMenuItem(title: "Quit NinjaClipy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
@@ -609,7 +610,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func showWelcome() { welcome.show() }
 
-    @objc func showSettings() { main.show(.settings, self) }
+    /// Nothing to set until setup has been finished once.
+    @objc func showSettings() { if Prefs.setupDone { main.show(.settings, self) } else { welcome.show() } }
 
     @objc func showAbout() { main.show(.about, self) }
 
@@ -626,12 +628,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(a, "About NinjaClipy", #selector(showAbout))
         add(a, "Check for Updates…", #selector(checkForUpdates))
         a.addItem(.separator())
-        add(a, "Settings…", #selector(showSettings)).keyEquivalent = ","
+        if Prefs.setupDone { add(a, "Settings…", #selector(showSettings)).keyEquivalent = "," }
         a.addItem(.separator())
         a.addItem(NSMenuItem(title: "Hide NinjaClipy", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
         a.addItem(NSMenuItem(title: "Quit NinjaClipy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         let w = sub("Window")
-        for (title, action, key) in [("Shelf", #selector(showShelf), "1"), ("Settings", #selector(showSettings), "2"), ("About", #selector(showAbout), "3")] {
+        for (title, action, key) in [("Shelf", #selector(showShelf), "1"), ("Settings", #selector(showSettings), "2"), ("About", #selector(showAbout), "3")] where Prefs.setupDone || title != "Settings" {
             add(w, title, action).keyEquivalent = key
         }
         w.addItem(.separator())

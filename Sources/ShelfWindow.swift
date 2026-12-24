@@ -233,7 +233,7 @@ struct ShelfView: View {
     private var footer: some View {
         let n = picked.count
         return HStack(spacing: 10) {
-            if n == 0 { Text("Click the shots you want to paste").foregroundStyle(.secondary) } else {
+            if n == 0 { if !shots.isEmpty { Text("Click the shots you want to paste").foregroundStyle(.secondary) } } else {
                 HStack(spacing: 6) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Look.coral); Text("\(n) picked") }.font(.headline)
                 KeyCaps(keys: Prefs.pasteKey.text)
                 Text("pastes \(n == 1 ? "it" : "them") wherever you're typing").foregroundStyle(.secondary).lineLimit(1)

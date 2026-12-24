@@ -13,6 +13,9 @@ final class Guide {
     private var forAll = false   // allowed for some apps already; this is about the rest
     private var target: String?  // or about this one
     private var leaving: Date?   // when the dialog on the card went away
+    private var refused: Bool?   // on the list with nothing allowed; nil until macOS has answered
+    private var asked: Date?     // when that was last asked
+    private var asking = false
     let model = GuideModel()
     var onDone: (() -> Void)?
 
@@ -28,7 +31,7 @@ final class Guide {
         started = Date()
         forAll = PastePermission.ready
         model.forSome = forAll
-        leaving = nil
+        leaving = nil; refused = nil; asked = nil
         model.page = !Self.hasPlusList ? .flip : forAll ? .remove : .plus
         PastePermission.ask()
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")!)
@@ -58,7 +61,9 @@ final class Guide {
             return
         }
         missing = 0
-        turn(to: SetupPage.now(sheets: Guide.sheets(over: f), was: model.page, partly: PastePermission.any))
+        turn(to: SetupPage.now(sheets: Guide.sheets(over: f), was: model.page, partly: PastePermission.any, refused: refused ?? false))
+        // Taken off some other way: don't keep asking for it.
+        if model.page == .remove, !forAll, leaving == nil, Date().timeIntervalSince(asked ?? .distantPast) > 3 { askIfRefused() }
         let size = GuideCard.size
         let vis = (NSScreen.screens.first { $0.frame.intersects(f) } ?? NSScreen.main)?.visibleFrame ?? f
         // Beside the window where there's room; otherwise over its sidebar, which isn't needed here.
@@ -76,11 +81,20 @@ final class Guide {
     private func turn(to page: SetupPage) {
         guard page != model.page else { leaving = nil; return }
         if model.page == .wrongDoor || model.page.asksPassword, !page.asksPassword {
-            guard let l = leaving else { leaving = Date(); return }
-            if Date().timeIntervalSince(l) < 1 { return }
+            guard let l = leaving else { leaving = Date(); refused = nil; return }
+            let waited = Date().timeIntervalSince(l)
+            if refused == nil, waited > 0.5 { askIfRefused() }
+            if waited < 1 || (refused == nil && waited < 3) { return }
         }
         leaving = nil
         model.page = page
+    }
+
+    private func askIfRefused() {
+        guard !asking else { return }
+        asking = true
+        asked = Date()
+        PastePermission.refused { [weak self] r in self?.asking = false; self?.refused = r }
     }
 
     private func place(_ panel: inout NSPanel?, _ frame: NSRect, _ content: () -> NSView) {

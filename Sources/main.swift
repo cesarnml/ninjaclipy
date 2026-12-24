@@ -162,14 +162,16 @@ func selfTest() -> Int32 {
     check(Stage.moved(NSRect(x: 5000, y: 0, width: 1200, height: 500), to: scr) == NSRect(x: 0, y: 150, width: 1000, height: 500), "a window follows you to another screen, and fits it")
 
     // Setup turns its own pages
-    func turn(_ sheets: [(CGFloat, CGFloat)], _ was: SetupPage = .plus, partly: Bool = false) -> SetupPage {
-        SetupPage.now(sheets: sheets.map { CGSize(width: $0.0, height: $0.1) }, was: was, partly: partly)
+    func turn(_ sheets: [(CGFloat, CGFloat)], _ was: SetupPage = .plus, partly: Bool = false, refused: Bool = false) -> SetupPage {
+        SetupPage.now(sheets: sheets.map { CGSize(width: $0.0, height: $0.1) }, was: was, partly: partly, refused: refused)
     }
     let locks: (CGFloat, CGFloat) = (540, 915), password: (CGFloat, CGFloat) = (260, 321)
     check(turn([(540, 338)]) == .thisOne && turn([locks]) == .locks && turn([(459, 341)]) == .wrongDoor, "tells System Settings' dialogs apart")
     check(turn([locks, password], .locks) == .allow && turn([password, locks], .locks) == .allow && turn([password], .wrongDoor) == .takeOff && turn([(459, 341), password], .wrongDoor) == .takeOff, "knows what the password is for")
     check(turn([], .thisOne) == .plus && turn([], .takeOff) == .again && turn([], .again) == .again, "off the list: add it again")
     check(turn([], .takeOff, partly: true) == .remove && turn([], partly: true) == .remove && turn([(540, 338)], .remove) == .thisOne, "still on the list: take it off first")
+    check(turn([], .takeOff, refused: true) == .remove && turn([password], .remove, refused: true) == .takeOff && turn([], .remove) == .again, "password canceled: take it off, then add it again")
+    check(turn([], refused: true) == .plus && turn([], .thisOne, refused: true) == .plus, "first time round: just add it")
     check(turn([(540, 338)], .flip) == .flip && turn([password], .flip) == .flip, "older macOS has one page")
     let small = NSSize(width: 100, height: 80)
     check(Stage.fitted(NSRect(x: 900, y: -50, width: 300, height: 20), atLeast: small, in: scr) == NSRect(x: 700, y: 0, width: 300, height: 80), "a remembered window stays on screen and never too small")
@@ -244,6 +246,7 @@ func selfTest() -> Int32 {
 }
 
 if CommandLine.arguments.contains("--selftest") { exit(selfTest()) }
+if CommandLine.arguments.contains("--refused") { exit(PastePermission.refusedNow ? 0 : 1) }
 
 /// Dev check: draws the windows and popups to PNGs (`--render-ui <folder>`).
 if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandLine.arguments.count {
@@ -267,6 +270,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
         d.welcome.model.page = p
         draw(NSHostingView(rootView: d.welcome.view()), WelcomeView.size, "welcome-\(n).png")
     }
+    draw(NSHostingView(rootView: WelcomeView(model: WelcomeModel(), allow: {}, done: { _ in }, login: true, asked: true)), WelcomeView.size, "welcome-copied.png")
     for p in SetupPage.allCases {
         let g = GuideModel()
         g.page = p
@@ -292,14 +296,16 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
     }
     d.shelf = some
     d.statusItem = NSStatusBar.system.statusItem(withLength: 0)
-    for (awake, name) in [(true, "awake"), (false, "asleep")] {
+    for (awake, done, name) in [(true, true, "awake"), (false, false, "first time"), (false, true, "permission lost")] {
         d.awake = awake
+        Prefs.d.setVolatileDomain(["setupDone": done], forName: UserDefaults.argumentDomain)
         let m = NSMenu()
         d.fill(m)
         print(name + ": " + m.items.map { $0.isSeparatorItem ? "———" : $0.title }.joined(separator: " | "))
     }
     popup(PopupContent(title: "These 3 shots are already in Claude", detail: "We stopped a duplicate paste.", keys: "⌥⌘V", after: "to paste them again"), "popup-again.png")
-    popup(PopupContent(title: "I'm not allowed in Notes yet", detail: "macOS only lets me into the apps you picked.", action: "Let Me In"), "popup-allow.png")
+    popup(PopupContent(title: "NinjaClipy doesn't have permission to paste in Notes", detail: "You've only allowed it in some apps.", action: "Fix Permission"), "popup-allow.png")
+    popup(PopupContent(title: "NinjaClipy lost its permission to paste", detail: "It can't paste until you allow it again. Your shelf is still here.", action: "Fix Permission"), "popup-lost.png")
     exit(0)
 }
 

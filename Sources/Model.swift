@@ -64,6 +64,11 @@ enum Prefs {
         get { d.bool(forKey: "wasAllowed") }
         set { d.set(newValue, forKey: "wasAllowed") }
     }
+    /// Setup has been finished once. Settings are there from then on, even if the permission goes away.
+    static var setupDone: Bool {
+        get { d.bool(forKey: "setupDone") }
+        set { d.set(newValue, forKey: "setupDone") }
+    }
     static var pasteKey: KeyCombo {
         get { d.data(forKey: "pasteKey").flatMap { try? JSONDecoder().decode(KeyCombo.self, from: $0) } ?? .paste }
         set { d.set(try? JSONEncoder().encode(newValue), forKey: "pasteKey") }

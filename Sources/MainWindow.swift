@@ -88,7 +88,7 @@ struct MainView: View {
     /// Runs up under the window's own buttons.
     private var header: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            ForEach(Tab.allCases, id: \.self) { t in
+            ForEach(Tab.allCases.filter { Prefs.setupDone || $0 != .settings }, id: \.self) { t in
                 KeyTab(title: t.title, symbol: t.symbol, on: model.tab == t) { model.tab = t }
                     .help("\(t.title) (⌘\(t.rawValue + 1))").accessibilityAddTraits(model.tab == t ? .isSelected : [])
             }

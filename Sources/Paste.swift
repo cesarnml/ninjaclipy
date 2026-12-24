@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.hid
 import Carbon.HIToolbox
 import UniformTypeIdentifiers
 
@@ -76,7 +77,7 @@ func postCmdV() {
 
 /// macOS's permission to press Paste. From 27.3 it can cover the whole Mac or chosen apps only.
 enum PastePermission {
-    /// Dev check: "none", "some" or "all" in a file stands in for macOS's answer, to try setup without touching the real one.
+    /// Dev check: "none", "refused", "some" or "all" in a file stands in for macOS's answer, to try setup without touching the real one.
     private static var pretend: String? {
         ProcessInfo.processInfo.environment["NINJACLIPY_PERMISSION"].flatMap { try? String(contentsOfFile: $0, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines) }
     }
@@ -88,11 +89,23 @@ enum PastePermission {
     }
 
     /// In the list at all. macOS can say so even when no app has been chosen yet.
-    static var any: Bool { pretend.map { $0 != "none" } ?? AXIsProcessTrusted() }
+    static var any: Bool { pretend.map { $0 == "some" || $0 == "all" } ?? AXIsProcessTrusted() }
+
+    /// On the list with nothing allowed. macOS answers "denied" for that, and "unknown" for an app that isn't on it.
+    /// A running app keeps the first answer it got, so a second copy of this one asks and quits (`--refused`).
+    static func refused(_ answer: @escaping (Bool) -> Void) {
+        if let p = pretend { return answer(p == "refused") }
+        let p = Process()
+        p.executableURL = Bundle.main.executableURL
+        p.arguments = ["--refused"]
+        p.terminationHandler = { p in DispatchQueue.main.async { answer(p.terminationStatus == 0) } }
+        do { try p.run() } catch { answer(false) }
+    }
+    static var refusedNow: Bool { IOHIDCheckAccess(kIOHIDRequestTypePostEvent) == kIOHIDAccessTypeDenied }
 
     /// It can paste: everywhere, or in at least one app that's here.
     static var ready: Bool {
-        if let p = pretend { return p != "none" }
+        if let p = pretend { return p == "some" || p == "all" }
         guard any else { return false }
         if forEverything { return true }
         // Apps it was let into before count while they're closed too.
