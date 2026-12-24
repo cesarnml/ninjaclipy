@@ -39,12 +39,12 @@ It's early days. If something feels off, [tell me](https://github.com/cesarnml/n
 ## Questions
 
 **Why does macOS warn me about it?**
-To paste for you, NinjaClipy needs a permission macOS describes as controlling your whole Mac, and it says so in red. It says that about every app that can press a key for you. The only thing NinjaClipy keeps is your shelf of screenshots, and that never leaves your Mac until you paste.
+To paste for you, NinjaClipy needs a permission macOS describes as controlling your whole Mac, and it says so in red. It says that about every app that can press a key for you. NinjaClipy keeps your data private. Always: it never sends your screenshots anywhere. Pasting hands them to the app you chose, and that's all.
 
 Setup takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/#setup). Until you allow it, NinjaClipy does nothing at all.
 
-**What if I don't trust you?**
-Good. Ask your agent to read the code:
+**Is it safe?**
+Yes. Ask your agent to check:
 
 ```
 Read the source code of NinjaClipy, a Mac app: https://github.com/cesarnml/ninjaclipy
@@ -64,7 +64,7 @@ Yes. Press Control + Option + Command + S, or choose Show Shelf from the menu ba
 Yes. Open a shot large, press P and draw on it. There's nothing to save, Command + Z takes back a line, and the untouched picture stays underneath. If you'd already sent that shot, the drawn one goes in with your next paste.
 
 **Can I change the popups?**
-Yes. Settings has their size and where they show up: bottom center, bottom right or near your cursor. You can also turn them off, and then you only see one when you ask for it or a paste needs you.
+Yes. Settings has their size and where they show up: bottom right, bottom center or near your cursor. You can also turn them off, and then you only see one when you ask for it or a paste needs you.
 
 **Does it work with Raycast?**
 Yes. Settings has four commands to add: paste, open the shelf, open Settings and clear the shelf. Other launchers can open `ninjaclipy://shelf`, `ninjaclipy://settings` and `ninjaclipy://clear`. Clearing always asks first. `ninjaclipy://paste` works only from Raycast, Alfred and LaunchBar, so a web page can't paste for you.

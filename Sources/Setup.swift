@@ -4,43 +4,58 @@ import SwiftUI
 
 // MARK: - The buttons to press in System Settings, drawn
 
-/// Where you are in System Settings. Its dialogs are windows of their own, so their size alone says which one is up.
+/// Where you are in System Settings. Its dialogs, the password box too, are windows of their own, so their sizes alone say which one is up.
 enum SetupPage: String, CaseIterable {
-    case plus, thisOne, locks, wrongDoor, remove   // macOS 27.3 and later
-    case flip                                      // before that, a plain switch
+    case plus, thisOne, locks, allow         // macOS 27.3 and later
+    case wrongDoor, takeOff, again, remove   // Choose Apps, and the way back: Done with no app picked has macOS take it off the list
+    case flip                                // before that, a plain switch
 
-    /// Pure. `sheet`: the dialog's size, nil when there's none. `partly`: allowed for some apps only.
-    static func now(sheet: CGSize?, was: SetupPage, partly: Bool) -> SetupPage {
+    /// Pure. `sheets`: the sizes of the dialogs showing. `partly`: on the list, but not allowed everywhere.
+    static func now(sheets: [CGSize], was: SetupPage, partly: Bool) -> SetupPage {
         guard was != .flip else { return .flip }
-        guard let s = sheet else { return partly || was == .wrongDoor || was == .remove ? .remove : .plus }
-        return s.width < 500 ? .wrongDoor : s.height > 600 ? .locks : .thisOne
+        let dialog = sheets.first { $0.width >= 340 }
+        if sheets.contains(where: { $0.width < 340 }) { return (dialog?.width ?? 0) < 500 ? .takeOff : .allow }
+        if let d = dialog { return d.width < 500 ? .wrongDoor : d.height > 600 ? .locks : .thisOne }
+        return partly ? .remove : [.wrongDoor, .takeOff, .again, .remove].contains(was) ? .again : .plus
     }
 
-    var title: String {
+    var asksPassword: Bool { self == .allow || self == .takeOff }
+
+    /// + and − are drawn as the buttons they are.
+    var title: Text {
         switch self {
-        case .plus: return "Click +, then NinjaClipy"
-        case .thisOne: return "This one, on the left"
-        case .locks: return "Click until it looks like this"
-        case .wrongDoor: return "Wrong door! Click Done"
-        case .remove: return "Pick NinjaClipy, click −"
-        case .flip: return "Switch on NinjaClipy"
+        case .plus, .again: return Text("Click \(Image(systemName: "plus.square")), then add NinjaClipy")
+        case .thisOne: return Text("Click Override System Protections")
+        case .locks: return Text("Click OK five times, then Allow")
+        case .allow, .takeOff: return Text("Use Touch ID or your password")
+        case .wrongDoor: return Text("Click Done to try again")
+        case .remove: return Text("Pick NinjaClipy, then click \(Image(systemName: "minus.square"))")
+        case .flip: return Text("Switch on NinjaClipy")
         }
     }
-    var note: String {
+    var note: Text {
         switch self {
-        case .plus: return "The + is under the list. Scroll down if it's hiding."
-        case .thisOne: return "Not the blue one. That's for adding apps one by one."
-        case .locks: return "Five OKs, then Allow. Then your finger or password."
-        case .wrongDoor: return "Easy to do. We'll go back and try again."
-        case .remove: return "Then click + and add NinjaClipy again."
-        case .flip: return "Then your finger or password."
+        case .plus: return Text("The + is under the list. Scroll down if it's hiding.")
+        case .again: return Text("Already on the list? Pick it and click \(Image(systemName: "minus.square")) first.")
+        case .thisOne: return Text("Don't click the blue button.")
+        case .locks: return Text("The locks turn red, and that's normal.")
+        case .allow: return Text("Last step. This lets NinjaClipy paste for you.")
+        case .takeOff: return Text("macOS needs it to take NinjaClipy off the list. Then we'll add it again.")
+        case .wrongDoor: return Text("You clicked Choose Apps by mistake. It's OK, we'll remove NinjaClipy and add it again.")
+        case .remove: return Text("It's still on the list without permission. Take it off, and we'll add it again.")
+        case .flip: return Text("Then use Touch ID or your password.")
         }
+    }
+    /// The first page has the proof beside it: the whole list says so. After that comes macOS's own warning, and this answers it.
+    var promise: String {
+        self == .plus || self == .again ? "macOS says scary things about every app in this list." : "NinjaClipy keeps your data private. Always."
     }
 }
 
 /// A picture of System Settings with everything grayed out but the button that matters. Also used on the website.
 struct SetupPicture: View {
     let page: SetupPage
+    var moves = false   // plays the five clicks; otherwise they're numbered
     static let size = CGSize(width: 288, height: 196)
     private let ground = Color(white: 0.15), dim = Color(white: 0.27), dimmer = Color(white: 0.21), red = Color(red: 1, green: 0.32, blue: 0.29)
 
@@ -54,7 +69,7 @@ struct SetupPicture: View {
 
     @ViewBuilder private var content: some View {
         switch page {
-        case .plus:
+        case .plus, .again:
             VStack(alignment: .leading, spacing: 0) {
                 row(110); row(80)
                 HStack(spacing: 10) { glyph("plus").padding(3).background(target(7)); glyph("minus").opacity(0.3); Spacer() }
@@ -69,31 +84,24 @@ struct SetupPicture: View {
             }
             .overlay(alignment: .topLeading) { ninja.offset(x: 196, y: 122).scaleEffect(x: 1, y: 1) }
         case .thisOne:
-            dialog(272, 164) {
-                face(34); bar(130, 9); bar(200, 6); bar(180, 6)
+            dialog(272, 178) {
+                face(30); bar(130, 9); bar(200, 6); bar(180, 6)
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     button("Override System Protections", .white, dim).background(target(8))
+                        .overlay(alignment: .top) { verdict("checkmark.circle.fill", Color(red: 0.16, green: 0.62, blue: 0.3)) }
                     Spacer(minLength: 0)
                     button("Choose Apps", .white.opacity(0.45), Color(red: 0.2, green: 0.36, blue: 0.62).opacity(0.6))
+                        .overlay(alignment: .top) { verdict("xmark.circle.fill", ninjaRed) }
                 }
             }
-        case .locks:
-            dialog(272, 184) {
-                Image(systemName: "exclamationmark.octagon.fill").font(.system(size: 15)).foregroundStyle(red)
-                VStack(spacing: 4) {
-                    ForEach(0..<5, id: \.self) { i in
-                        HStack(spacing: 8) {
-                            Image(systemName: "lock.open.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(red)
-                            bar([120, 104, 128, 96, 112][i], 6)
-                            Spacer(minLength: 0)
-                            Text("Undo").font(.system(size: 8, weight: .medium)).foregroundStyle(.white.opacity(0.55)).padding(.horizontal, 7).frame(height: 13).background(Capsule().fill(dim))
-                        }
-                        .padding(.horizontal, 8).frame(height: 18).background(RoundedRectangle(cornerRadius: 5).fill(dimmer))
-                    }
-                }
+        case .locks: LocksPicture(moves: moves)
+        case .allow, .takeOff:
+            dialog(150, 172) {
+                Image(systemName: "touchid").font(.system(size: 42)).foregroundStyle(red).padding(7).background(target(14)).padding(.top, 6)
+                VStack(spacing: 6) { bar(112, 7); bar(96, 6); bar(70, 6) }.padding(.top, 5)
                 Spacer(minLength: 0)
-                HStack { button("Allow…", red, dim).background(target(8)); Spacer() }
+                Text("Use Password…").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 21).background(Capsule().fill(dim))
             }
         case .wrongDoor:
             dialog(236, 150) {
@@ -125,6 +133,10 @@ struct SetupPicture: View {
     private func glyph(_ s: String) -> some View { Image(systemName: s).font(.system(size: 11, weight: .bold)).foregroundStyle(.white).frame(width: 12) }
     private func face(_ s: CGFloat) -> some View { Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: s, height: s) }
     private func target(_ r: CGFloat) -> some View { RoundedRectangle(cornerRadius: r).strokeBorder(Look.coral, lineWidth: 2.5).padding(-4) }
+    /// Good or bad, over a button without covering it.
+    private func verdict(_ symbol: String, _ fill: Color) -> some View {
+        Image(systemName: symbol).resizable().symbolRenderingMode(.palette).foregroundStyle(.white, fill).frame(width: 28, height: 28).offset(y: -45)
+    }
     private func row(_ w: CGFloat) -> some View {
         HStack(spacing: 9) { RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.32)).frame(width: 20, height: 20); bar(w, 7); Spacer() }
             .padding(.horizontal, 10).frame(height: 36).overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.06)).frame(height: 1) }
@@ -145,9 +157,91 @@ struct SetupPicture: View {
     }
 }
 
+/// Five OKs, then Allow: played over and over beside the real thing, or numbered where nothing should move.
+struct LocksPicture: View {
+    let moves: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var start = Date()
+    private static let first = 0.9, every = 0.55, allow = 4.1, end = 6.2
+    private static let ok = 0..<5
+    private let dim = Color(white: 0.27), dimmer = Color(white: 0.21), red = Color(red: 1, green: 0.32, blue: 0.29)
+
+    var body: some View {
+        if moves, !still {
+            TimelineView(.animation(minimumInterval: 1 / 30)) { c in
+                let t = max(0, c.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: Self.end)
+                picture(t).opacity(min(1, t / 0.25, (Self.end - t) / 0.25))
+            }
+        } else { picture(nil) }
+    }
+
+    /// When each click lands, and where.
+    private static let clicks: [(at: Double, spot: CGPoint)] =
+        ok.map { (first + every * Double($0), CGPoint(x: 243, y: row($0))) } + [(allow, CGPoint(x: 150, y: 167))]
+    private static func row(_ i: Int) -> CGFloat { 48 + 22 * CGFloat(i) }
+
+    static func pointer(_ t: Double) -> CGPoint {
+        var from = (at: 0.2, spot: CGPoint(x: 190, y: 120))
+        for c in clicks {
+            if t < c.at {
+                // There a moment before the click, so it's seen to be over the button.
+                let x = min(1, max(0, (t - from.at - 0.12) / max(0.01, c.at - from.at - 0.22))), e = x * x * (3 - 2 * x)
+                return CGPoint(x: from.spot.x + (c.spot.x - from.spot.x) * e, y: from.spot.y + (c.spot.y - from.spot.y) * e)
+            }
+            from = c
+        }
+        return from.spot
+    }
+
+    private func picture(_ t: Double?) -> some View {
+        let done = Self.clicks.map { c in t.map { $0 >= c.at } ?? false }
+        let lit = t == nil || done[4]
+        return ZStack {
+            RoundedRectangle(cornerRadius: 12).fill(Color(white: 0.19)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.1)))
+                .frame(width: 272, height: 184).position(x: 144, y: 98)
+            Image(systemName: "exclamationmark.octagon.fill").font(.system(size: 15)).foregroundStyle(red).position(x: 144, y: 24)
+            ForEach(Self.ok, id: \.self) { i in
+                HStack(spacing: 8) {
+                    Image(systemName: done[i] ? "lock.open.fill" : "lock.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(done[i] ? red : .white.opacity(0.6)).frame(width: 14)
+                    Capsule().fill(Color(white: 0.36)).frame(width: [120, 104, 128, 96, 112][i], height: 6)
+                    Spacer(minLength: 0)
+                    Text(done[i] ? "Undo" : "OK").font(.system(size: 8.5, weight: .bold)).foregroundStyle(done[i] ? .white.opacity(0.7) : red)
+                        .frame(width: 34, height: 14).background(Capsule().fill(dim))
+                }
+                .padding(.horizontal, 8).frame(width: 248, height: 18).background(RoundedRectangle(cornerRadius: 5).fill(dimmer)).position(x: 144, y: Self.row(i))
+            }
+            Text("Allow System & App Protection Override").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(lit ? red : .white.opacity(0.3)).lineLimit(1).fixedSize()
+                .frame(width: 204, height: 21).background(RoundedRectangle(cornerRadius: 6).fill(dim.opacity(lit ? 1 : 0.6))).position(x: 122, y: 167)
+            if let t {
+                ForEach(Self.clicks.indices, id: \.self) { i in
+                    let age = (t - Self.clicks[i].at) / 0.45
+                    if age >= 0, age < 1 {
+                        Circle().strokeBorder(Look.coral.opacity(1 - age), lineWidth: 2.5).frame(width: 10 + 26 * age, height: 10 + 26 * age).position(Self.clicks[i].spot)
+                    }
+                }
+                let p = Self.pointer(t)
+                Image(systemName: "cursorarrow").font(.system(size: 17, weight: .bold)).foregroundStyle(.white).shadow(color: .black, radius: 1.5).position(x: p.x + 5, y: p.y + 8)
+            } else {
+                RoundedRectangle(cornerRadius: 9).strokeBorder(Look.coral, lineWidth: 2.5).frame(width: 44, height: 116).position(x: 243, y: 92)
+                RoundedRectangle(cornerRadius: 9).strokeBorder(Look.coral, lineWidth: 2.5).frame(width: 212, height: 29).position(x: 122, y: 167)
+                number("1").position(x: 209, y: 92)
+                number("2").position(x: 243, y: 167)
+            }
+        }
+        .frame(width: SetupPicture.size.width, height: SetupPicture.size.height)
+    }
+
+    private func number(_ n: String) -> some View {
+        Text(n).font(.system(size: 12, weight: .heavy, design: .rounded)).foregroundStyle(Look.ink).frame(width: 20, height: 20).background(Circle().fill(Look.coral))
+    }
+}
+
 // MARK: - The card beside System Settings
 
-final class GuideModel: ObservableObject { @Published var page = SetupPage.plus }
+final class GuideModel: ObservableObject {
+    @Published var page = SetupPage.plus
+    var forSome = false   // allowed in some apps already
+}
 
 struct GuideCard: View {
     @ObservedObject var model: GuideModel
@@ -157,11 +251,11 @@ struct GuideCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(model.page.title).font(.system(size: 19, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8)
-                Text(model.page.note).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2).frame(height: 34, alignment: .topLeading)
+                model.page.title.font(.system(size: 19, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.75).frame(height: 24)
+                (model.page == .remove && model.forSome ? Text("It's only allowed in some apps. Take it off, and we'll add it again.") : model.page.note).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2).frame(height: 34, alignment: .topLeading)
             }
-            SetupPicture(page: model.page)
-            Text("macOS says scary things about every app in this list.").font(.system(size: 11)).foregroundStyle(.secondary)
+            SetupPicture(page: model.page, moves: true)
+            Text(model.page.promise).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .padding(18).padding(.top, 6)
         .frame(width: 324, height: 340, alignment: .top)
@@ -190,12 +284,12 @@ It asks for macOS's Accessibility permission. In plain words: what does it do wi
 """
 
 final class WelcomeModel: ObservableObject {
-    enum Page { case ask, shot, done }
+    enum Page { case ask, done }
     @Published var page = Page.ask
     @Published var tick = 0
 }
 
-/// One thing to do at a time: say OK, take a screenshot, done. Always the same size, so nothing jumps.
+/// Ask for the permission, then say well done. Always the same size, so nothing jumps.
 struct WelcomeView: View {
     @ObservedObject var model: WelcomeModel
     let allow: () -> Void
@@ -209,20 +303,21 @@ struct WelcomeView: View {
         VStack(spacing: 0) {
             ZStack(alignment: .bottom) {
                 Look.header
-                if let n = NSImage(named: "Ninja") { Image(nsImage: n).resizable().scaledToFit().frame(height: 170).padding(.bottom, 10).accessibilityHidden(true) }
+                if let n = NSImage(named: model.page == .done ? "NinjaThumbs" : "Ninja") { Image(nsImage: n).resizable().scaledToFit().frame(height: model.page == .done ? 188 : 170).padding(.bottom, model.page == .done ? 0 : 10).accessibilityHidden(true) }
             }
             .frame(height: 210)
             VStack(spacing: 14) {
                 switch model.page {
                 case .ask: ask
-                case .shot: shot
                 case .done: finished
                 }
             }
             .multilineTextAlignment(.center).padding(.horizontal, 36).padding(.top, 26).padding(.bottom, 20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(width: Self.size.width, height: Self.size.height).background(Look.ground).ignoresSafeArea()
+        .frame(width: Self.size.width, height: Self.size.height).background(Look.ground)
+        .overlay { if model.page == .done { Confetti() } }
+        .ignoresSafeArea()
     }
 
     private func title(_ s: String) -> some View { Text(s).font(.system(size: 25, weight: .heavy, design: .rounded)).accessibilityAddTraits(.isHeader) }
@@ -232,52 +327,38 @@ struct WelcomeView: View {
     }
 
     @ViewBuilder private var ask: some View {
-        title("NinjaClipy needs your OK to paste")
-        words("The only thing it keeps is your shelf of screenshots, and that never leaves your Mac until you paste.")
-        BigKey(title: "Show Me Where", act: allow).padding(.top, 6)
+        title("NinjaClipy needs your permission to paste")
+        BigKey(title: "Show Me How", act: allow).padding(.top, 14)
         Spacer(minLength: 0)
         Button {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(trustQuestion, forType: .string)
             asked = true
         } label: {
-            Text(asked ? "Copied. Now paste it to your agent." : "Don't trust us? Ask your agent to read the code.")
+            Text(asked ? "Copied. Now paste it to your agent." : "NinjaClipy is safe. Ask your agent to check.")
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(Look.coral).padding(4).contentShape(Rectangle())
         }
         .buttonStyle(.plain).help("Copies a question to paste into Claude, Codex or any other agent")
         quiet("Not now") { done(false) }
     }
 
-    @ViewBuilder private var shot: some View {
-        let mac = MacKeys.current()
-        title("Now take a screenshot")
-        if mac.selection == nil && mac.screen == nil {
-            words("Your Mac's shortcuts for copying one are switched off.")
-            BigKey(title: "Turn Them On") { MacKeys.openSettings() }.padding(.top, 6)
-        } else {
-            words("He'll show up when you do.")
-            HStack(alignment: .top, spacing: 58) {
-                if let k = mac.screen { keys(k, "the whole screen") }
-                if let k = mac.selection { keys(k, "part of the screen") }
-            }
-            .padding(.top, 14)
-        }
-        Spacer(minLength: 0)
-        quiet("Skip") { model.page = .done }
-    }
-
-    private func keys(_ k: String, _ what: String) -> some View {
-        VStack(spacing: 8) { KeyCaps(keys: k, tint: keyGreen).scaleEffect(1.25).frame(height: 30); Text(what).font(.system(size: 13)).foregroundStyle(.secondary) }
+    private func line(_ what: String, _ keys: String, _ tint: Color?) -> some View {
+        HStack { Text(what); Spacer(); KeyCaps(keys: keys, tint: tint) }
     }
 
     @ViewBuilder private var finished: some View {
-        title("That's it")
-        words("Take a few, click into Claude, Codex or Antigravity, and paste them all:")
-        KeyCaps(keys: Prefs.pasteKey.text).scaleEffect(1.5).frame(height: 38)
-        if Raycast.installed {
-            let sent = Command.allCases.allSatisfy { Raycast.state($0) != .new }
-            Button(sent ? "Sent to Raycast" : "Add It to Raycast Too") { Raycast.add(Command.allCases); model.tick += 1 }.disabled(sent).padding(.top, 4)
+        let mac = MacKeys.current()
+        title("You did it!")
+        words("NinjaClipy is all set up.")
+        VStack(spacing: 12) {
+            if let k = mac.screen { line("Copy the whole screen", k, keyGreen) }
+            if let k = mac.selection { line("Copy part of the screen", k, keyGreen) }
+            if mac.screen == nil, mac.selection == nil {
+                HStack { Text("Copying screenshots is switched off"); Spacer(); Button("Turn It On") { MacKeys.openSettings() } }
+            }
+            line("Paste with NinjaClipy", Prefs.pasteKey.text, nil)
         }
+        .font(.system(size: 14, weight: .medium)).padding(.top, 10)
         Spacer(minLength: 0)
         HStack {
             Toggle("Open at login", isOn: $login)
@@ -285,6 +366,39 @@ struct WelcomeView: View {
             Button("Done") { done(login) }.keyboardShortcut(.defaultAction).controlSize(.large).buttonStyle(.borderedProminent)
         }
         .tint(Look.coral)
+    }
+}
+
+/// One burst, then gone.
+struct Confetti: View {
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var start = Date()
+    @State private var over = false
+    private static let lasts = 2.6
+    private struct Bit { let x, vx, vy, spin, size: Double; let color: Color }
+    @State private var bits: [Bit] = (0..<90).map { i in
+        let left = i % 2 == 0
+        return Bit(x: left ? 0.12 : 0.88, vx: Double.random(in: 20...330) * (left ? 1 : -1), vy: Double.random(in: 260...620),
+                   spin: Double.random(in: -9...9), size: Double.random(in: 6...10), color: [.white, .yellow, Look.coral, keyGreen, .cyan].randomElement()!)
+    }
+
+    var body: some View {
+        if !still, !over {
+            TimelineView(.animation) { c in
+                Canvas { g, size in
+                    let t = c.date.timeIntervalSince(start)
+                    for b in bits {
+                        var p = g
+                        p.opacity = min(1, max(0, (Self.lasts - t) / 0.6))
+                        p.translateBy(x: b.x * size.width + b.vx * t * (1 - t * 0.12), y: 200 - b.vy * t + 330 * t * t)
+                        p.rotate(by: .radians(b.spin * t))
+                        p.fill(Path(CGRect(x: -b.size / 2, y: -b.size / 4, width: b.size, height: b.size / 2)), with: .color(b.color))
+                    }
+                }
+            }
+            .allowsHitTesting(false).accessibilityHidden(true)
+            .task { try? await Task.sleep(nanoseconds: UInt64(Self.lasts * 1e9)); over = true }
+        }
     }
 }
 
@@ -323,12 +437,9 @@ final class Welcome: NSObject, NSWindowDelegate {
         }, login: !Prefs.onboarded || SMAppService.mainApp.status == .enabled)
     }
 
-    /// The first shot after the OK: he just showed up.
-    func gotShot() { if isOpen, model.page == .shot { model.page = .done } }
-
     func show() {
         if window == nil {
-            model.page = PastePermission.ready ? .shot : .ask
+            model.page = PastePermission.ready ? .done : .ask
             let host = NSHostingController(rootView: view())
             host.sizingOptions = []  // or it makes room for a title bar it runs under
             let w = NSWindow(contentViewController: host)
@@ -352,7 +463,7 @@ final class Welcome: NSObject, NSWindowDelegate {
     }
 
     private func advance() {
-        if model.page == .ask, PastePermission.ready { model.page = .shot }
+        if model.page == .ask, PastePermission.ready { model.page = .done }
         if model.page != .ask, !PastePermission.ready { model.page = .ask }
         model.tick += 1
     }

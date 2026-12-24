@@ -1,6 +1,16 @@
-# NinjaClipy handoff (2026-12-24, 0.9.1)
+# NinjaClipy handoff (2026-12-24, 0.9.3)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
+
+## What changed in 0.9.3
+Cesar went through setup again and reworded it panel by panel.
+- **Every card's heading is the thing to do,** in the words on the button. No "this one", no riddles. The line at the bottom answers macOS's warning: "NinjaClipy keeps your data private. Always." Replaces "Don't trust us?" and the no-recording line in setup.
+- **The password box has its own card.** It's a window of System Settings too, 260 wide (321 tall when removing, about 335 when allowing). Over the five locks it's the last step (`allow`); otherwise macOS is taking NinjaClipy off the list (`takeOff`).
+- **Choose Apps, then Done:** with no app picked, macOS itself asks for the password to remove NinjaClipy. After that the + card comes back (`again`); if macOS still has it on the list, the − card (`remove`). Leaving the wrong-door or password card waits a second, so nothing flickers. Not yet seen for real: what macOS answers after a cancel. `again` covers both.
+- **The five locks play as a loop** (`LocksPicture`), about 3% of one core while showing. Reduce Motion and the website get a numbered still.
+- **One last page instead of two:** thumbs up, one burst of confetti, the shortcuts, Open at login. No test screenshot, no Raycast (it's in Settings).
+- Popups start small and in the bottom right corner. Anyone who never chose gets that too.
+- `assets/NinjaThumbs` was made with Codex's image tool from `Ninja@2x.png`, on green, then cut out.
 
 ## What changed in 0.9.1
 Cesar installed 0.9.0 as a stranger. The permission step was a trap and the words were too many.

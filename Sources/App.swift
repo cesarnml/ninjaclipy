@@ -245,7 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let s = shelf.add(png, from: lastOtherApp?.bundleIdentifier) { added = s }
         }
         copied = added?.id ?? copied
-        if let s = added { showCount(); if Prefs.popups || welcome.isOpen { showNewShot(s) }; welcome.gotShot() }
+        if let s = added { showCount(); if Prefs.popups || welcome.isOpen { showNewShot(s) } }
     }
 
     func showNewShot(_ s: Shot) {
@@ -495,7 +495,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 putClipboardBack(after: 0)
                 if !PastePermission.forEverything, NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier {
                     // Let into just this app, it can only choose Paste from the menu, and there isn't one here.
-                    popup.show(PopupContent(title: "I can't press Paste in \(app.localizedName ?? "this app")", detail: "It works if macOS lets me in everywhere.", action: "Show Me Where", shake: true),
+                    popup.show(PopupContent(title: "I can't press Paste in \(app.localizedName ?? "this app")", detail: "It works if macOS lets me in everywhere.", action: "Show Me How", shake: true),
                                at: .typing(app), seconds: 8, action: { [weak self] in self?.guide.start() })
                     return
                 }

@@ -162,10 +162,15 @@ func selfTest() -> Int32 {
     check(Stage.moved(NSRect(x: 5000, y: 0, width: 1200, height: 500), to: scr) == NSRect(x: 0, y: 150, width: 1000, height: 500), "a window follows you to another screen, and fits it")
 
     // Setup turns its own pages
-    func turn(_ w: CGFloat, _ h: CGFloat, _ was: SetupPage = .plus) -> SetupPage { SetupPage.now(sheet: CGSize(width: w, height: h), was: was, partly: false) }
-    check(turn(540, 338) == .thisOne && turn(540, 915) == .locks && turn(459, 341) == .wrongDoor, "tells System Settings' dialogs apart")
-    check(SetupPage.now(sheet: nil, was: .thisOne, partly: false) == .plus && SetupPage.now(sheet: nil, was: .wrongDoor, partly: false) == .remove, "out of the wrong door, then back")
-    check(SetupPage.now(sheet: nil, was: .plus, partly: true) == .remove && turn(540, 338, .remove) == .thisOne && turn(540, 338, .flip) == .flip, "allowed for some apps: take it off the list first")
+    func turn(_ sheets: [(CGFloat, CGFloat)], _ was: SetupPage = .plus, partly: Bool = false) -> SetupPage {
+        SetupPage.now(sheets: sheets.map { CGSize(width: $0.0, height: $0.1) }, was: was, partly: partly)
+    }
+    let locks: (CGFloat, CGFloat) = (540, 915), password: (CGFloat, CGFloat) = (260, 321)
+    check(turn([(540, 338)]) == .thisOne && turn([locks]) == .locks && turn([(459, 341)]) == .wrongDoor, "tells System Settings' dialogs apart")
+    check(turn([locks, password], .locks) == .allow && turn([password, locks], .locks) == .allow && turn([password], .wrongDoor) == .takeOff && turn([(459, 341), password], .wrongDoor) == .takeOff, "knows what the password is for")
+    check(turn([], .thisOne) == .plus && turn([], .takeOff) == .again && turn([], .again) == .again, "off the list: add it again")
+    check(turn([], .takeOff, partly: true) == .remove && turn([], partly: true) == .remove && turn([(540, 338)], .remove) == .thisOne, "still on the list: take it off first")
+    check(turn([(540, 338)], .flip) == .flip && turn([password], .flip) == .flip, "older macOS has one page")
     let small = NSSize(width: 100, height: 80)
     check(Stage.fitted(NSRect(x: 900, y: -50, width: 300, height: 20), atLeast: small, in: scr) == NSRect(x: 700, y: 0, width: 300, height: 80), "a remembered window stays on screen and never too small")
 
@@ -258,7 +263,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
         let v = NSHostingView(rootView: PopupView(c: c, flip: Flipper(c.shots.map(\.path), at: c.shots.isEmpty ? nil : c.shots[c.start].path), close: {}, act: {}, open: { _ in }, toggle: { _ in }, drag: { _, _ in }))
         draw(v, v.fittingSize, name)
     }
-    for (p, n) in [(WelcomeModel.Page.ask, "ask"), (.shot, "shot"), (.done, "done")] {
+    for (p, n) in [(WelcomeModel.Page.ask, "ask"), (.done, "done")] {
         d.welcome.model.page = p
         draw(NSHostingView(rootView: d.welcome.view()), WelcomeView.size, "welcome-\(n).png")
     }

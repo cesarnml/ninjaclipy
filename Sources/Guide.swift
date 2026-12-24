@@ -12,6 +12,7 @@ final class Guide {
     private var started = Date()
     private var forAll = false   // allowed for some apps already; this is about the rest
     private var target: String?  // or about this one
+    private var leaving: Date?   // when the dialog on the card went away
     let model = GuideModel()
     var onDone: (() -> Void)?
 
@@ -26,6 +27,8 @@ final class Guide {
         missing = 0
         started = Date()
         forAll = PastePermission.ready
+        model.forSome = forAll
+        leaving = nil
         model.page = !Self.hasPlusList ? .flip : forAll ? .remove : .plus
         PastePermission.ask()
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")!)
@@ -55,8 +58,7 @@ final class Guide {
             return
         }
         missing = 0
-        let page = SetupPage.now(sheet: Guide.sheetSize(over: f), was: model.page, partly: PastePermission.any)
-        if page != model.page { model.page = page }
+        turn(to: SetupPage.now(sheets: Guide.sheets(over: f), was: model.page, partly: PastePermission.any))
         let size = GuideCard.size
         let vis = (NSScreen.screens.first { $0.frame.intersects(f) } ?? NSScreen.main)?.visibleFrame ?? f
         // Beside the window where there's room; otherwise over its sidebar, which isn't needed here.
@@ -68,6 +70,17 @@ final class Guide {
             let v = FirstClickHost(rootView: GuideCard(model: model, close: { [weak self] in self?.stop() }))
             return v
         }
+    }
+
+    /// After Done or a password, macOS takes a moment to open the next box or change its answer. Wait for it, or the card flickers.
+    private func turn(to page: SetupPage) {
+        guard page != model.page else { leaving = nil; return }
+        if model.page == .wrongDoor || model.page.asksPassword, !page.asksPassword {
+            guard let l = leaving else { leaving = Date(); return }
+            if Date().timeIntervalSince(l) < 1 { return }
+        }
+        leaving = nil
+        model.page = page
     }
 
     private func place(_ panel: inout NSPanel?, _ frame: NSRect, _ content: () -> NSView) {
@@ -113,8 +126,8 @@ final class Guide {
         return NSRect(x: r.minX, y: main.frame.maxY - r.maxY, width: r.width, height: r.height)
     }
 
-    /// The dialog over it, if there is one.
-    private static func sheetSize(over f: NSRect) -> CGSize? {
-        windows().first { (380...600).contains($0.width) && $0.height > 200 && $0.midX > f.minX && $0.midX < f.maxX }?.size
+    /// The dialogs in the middle of it: its own, and macOS's password box (260 wide), which also counts as its window.
+    private static func sheets(over f: NSRect) -> [CGSize] {
+        windows().filter { (240...600).contains($0.width) && $0.height > 200 && abs($0.midX - f.midX) < 40 }.map(\.size)
     }
 }

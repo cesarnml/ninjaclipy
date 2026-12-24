@@ -38,11 +38,11 @@ enum Prefs {
         set { d.set(newValue, forKey: "popups") }
     }
     static var popupPlace: PopupPlace {
-        get { d.string(forKey: "popupPlace").flatMap(PopupPlace.init) ?? .center }
+        get { d.string(forKey: "popupPlace").flatMap(PopupPlace.init) ?? .corner }
         set { d.set(newValue.rawValue, forKey: "popupPlace") }
     }
     static var popupSize: PopupSize {
-        get { d.string(forKey: "popupSize").flatMap(PopupSize.init) ?? .medium }
+        get { d.string(forKey: "popupSize").flatMap(PopupSize.init) ?? .small }
         set { d.set(newValue.rawValue, forKey: "popupSize") }
     }
     static var onboarded: Bool {
