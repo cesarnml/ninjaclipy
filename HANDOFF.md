@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-24, 1.0.0)
+# NinjaClipy handoff (2026-12-25, 1.1.0)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
@@ -9,6 +9,13 @@ The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "th
 - **Each section sells one reason to use the app.** No internal details: paste order and "since your last paste" stay in the docs. No setup section: the app teaches setup, and the docs have the steps.
 - **The scenes** (`.scene` in `site/`) are drawn finished in the HTML. `site.js` puts them back to the first frame, starts one when all of it is on screen (or as much as fits), and adds a class per step; a click replays it.
 - `site/docs/zoom.webp` comes from the app: `--render-ui <folder> --dark` with `NINJACLIPY_SHELF` set to a folder of sample shots, `big.png`.
+
+## What changed in 1.1.0
+- **A paste empties the bundle** (`Shelf.bundle`), and what it held moves to `Shelf.used`. With nothing new, `⌥⌘V` in any app says "You already pasted these 3 shots" (`askAgain`); a second press within 7 seconds pastes them. A new copy ends that. Cesar first wanted a setting for it; the second press won because a paste into the wrong place shouldn't mean picking the shots again.
+- Shots picked by hand on the shelf go in on the first press, even the ones just pasted, unless they're still attached. So does the menu's "Paste 3 Shots Again", which says what it does.
+- If everything is still attached, it says "Already in your prompt" and doesn't ask. After a paste that didn't go in, the next press tries again without asking.
+- The popup's "again" badge is gone: popups only show shots that haven't been pasted.
+- The bundle without permissions, once planned as 1.1, is still to come.
 
 ## What changed in 1.0.0
 - **Out since 2026-12-24, not announced yet:** the website, updates and Homebrew all give 1.0.0. Cesar's LinkedIn post comes on or after Christmas. For a test version first: `./release.sh --beta`, then `./release.sh --promote`.
@@ -86,7 +93,7 @@ Never released on its own: a slow connection stopped it twice, so it went out as
 - The DMG window matches the landing page: `assets/dmg/make-background.sh` draws it from the site's own art, `settings.py` lays it out (`dmgbuild`).
 
 ## Decided with the user (2026-12-23)
-- One active bundle. After a paste it can be pasted again anywhere; the next copy starts a new one.
+- One active bundle. A paste empties it; pressing twice pastes the same shots again, anywhere, until the next copy (changed 2026-12-25, 1.1.0).
 - Works in every app; designed and tested for agents and Finder.
 - Later, small: an About item.
 

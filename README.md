@@ -55,7 +55,10 @@ It asks for macOS's Accessibility permission. In plain words: what does it do wi
 The ones you copy. On a Mac with standard settings that's Control + Shift + Command + 3 for the whole screen and Control + Shift + Command + 4 for a selection; Settings shows yours. Screenshots saved as files aren't supported: macOS shows its preview for a few seconds before there's a file. Copying is instant.
 
 **Will it paste the same screenshot twice?**
-Not in the Claude, ChatGPT and Antigravity apps, Claude Code and Codex included. When you press the shortcut, NinjaClipy reads the names of the pictures already attached to your message and adds only what's missing. If you pasted your latest one with Command + V, it leaves that one out too, and pressing again adds it anyway. The names are never saved or sent. Other apps don't say what's attached, so there it stops a repeat once and pastes if you press again.
+Not in the Claude, ChatGPT and Antigravity apps, Claude Code and Codex included. When you press the shortcut, NinjaClipy reads the names of the pictures already attached to your message and adds only what's missing. If you pasted your latest one with Command + V, it leaves that one out too, and pressing again adds it anyway. The names are never saved or sent.
+
+**What if I pasted into the wrong place?**
+Click into the right one and press the shortcut twice. A paste clears your bundle, so the same screenshots don't end up in your next message by accident. On the first press NinjaClipy tells you that you already pasted them, and on the second it pastes them again. That works until you copy another screenshot. After that, pick them on the shelf.
 
 **Can I choose which shots to paste?**
 Yes. Press Control + Option + Command + S, or choose Show Shelf from the menu bar icon, to see everything you copied in the last 24 hours. Click the ones you want, or draw a rectangle around them, then press Option + Command + V in your chat. Point at one and press Space to open it in NinjaClipy Zoom. You can also drag them out, or delete them.

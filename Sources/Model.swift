@@ -192,16 +192,16 @@ final class Shelf {
     private(set) var shots: [Shot] = []        // oldest first
     /// Ids of what the shortcut pastes next: the shots copied since the last paste, or whatever was picked on the shelf.
     private(set) var bundle: [String] = []
-    /// It has been pasted. It can be pasted again, but the next copy starts a new one.
-    private(set) var pasted = false
-    private var lastPasted: Set<String> = []   // what the last paste held
+    /// What the last paste held. The bundle is empty after a paste, but until the next copy these can be pasted again.
+    private(set) var used: [String] = []
     private(set) var lastApp: String?          // where it went
     private var lastData: Data?                // skips the same image copied twice in a row
     private let fm = FileManager.default
 
     private struct Index: Codable {
         var shots: [Shot]
-        var bundle: [String]?, pasted: Bool?
+        var bundle: [String]?, used: [String]?
+        var pasted: Bool?         // before 1.1, when a pasted bundle stayed picked
         var lastBatch: [String]?  // before 0.7, when the bundle was every shot not pasted yet
         var lastApp: String?
     }
@@ -215,8 +215,9 @@ final class Shelf {
 
     func url(_ s: Shot) -> URL { dir.appendingPathComponent(s.file) }
     func originalURL(_ s: Shot) -> URL { dir.appendingPathComponent(s.original) }
-    /// The bundle, unless it has been pasted already.
-    var batch: [Shot] { pasted ? [] : next.shots }
+    /// The bundle's shots, oldest first.
+    var batch: [Shot] { list(bundle) }
+    private func list(_ ids: [String]) -> [Shot] { let ids = Set(ids); return shots.filter { ids.contains($0.id) } }
     var totalBytes: Int { shots.reduce(0) { $0 + $1.bytes } }
 
     private func load() {
@@ -228,8 +229,8 @@ final class Shelf {
             }
             let fresh = shots.filter { $0.pastedAt == nil }.map(\.id)
             bundle = idx.bundle ?? (fresh.isEmpty ? idx.lastBatch ?? [] : fresh)
-            pasted = idx.pasted ?? fresh.isEmpty
-            lastPasted = pasted ? Set(bundle) : []
+            used = idx.used ?? []
+            if idx.used == nil, idx.pasted ?? fresh.isEmpty { used = bundle; bundle = [] }
             lastApp = idx.lastApp
         }
         // A file the index doesn't know about is left over from a crash: remove it.
@@ -242,7 +243,7 @@ final class Shelf {
     }
 
     private func save() {
-        if let d = try? JSONEncoder().encode(Index(shots: shots, bundle: bundle, pasted: pasted, lastApp: lastApp)) {
+        if let d = try? JSONEncoder().encode(Index(shots: shots, bundle: bundle, used: used, lastApp: lastApp)) {
             try? d.write(to: indexURL, options: .atomic)
         }
     }
@@ -250,6 +251,7 @@ final class Shelf {
     private func pruneBundle() {
         let ids = Set(shots.map(\.id))
         bundle = bundle.filter(ids.contains)
+        used = used.filter(ids.contains)
     }
 
     @discardableResult
@@ -260,7 +262,7 @@ final class Shelf {
         do { try png.write(to: url(shot), options: .atomic) } catch { return nil }
         lastData = png
         shots.append(shot)
-        if pasted { bundle = []; pasted = false }
+        used = []
         bundle.append(id)
         trim(keeping: id)  // also saves
         return shot
@@ -307,16 +309,14 @@ final class Shelf {
     /// Something other than an image was copied: copying the last image again is deliberate.
     func forgetLast() { lastData = nil }
 
-    /// What the shortcut would paste now, oldest first, and whether it has been pasted before.
+    /// What the shortcut would paste now, oldest first: the bundle, or if it's empty, the last paste `again`.
     var next: (shots: [Shot], again: Bool) {
-        let ids = Set(bundle)
-        return (shots.filter { ids.contains($0.id) }, pasted)
+        bundle.isEmpty && !used.isEmpty ? (list(used), true) : (batch, false)
     }
 
-    /// Picked by hand: a bundle of its own, unless it's back to exactly what was just pasted.
+    /// Picked by hand: meant, even if it's exactly what was just pasted.
     func pick(_ ids: [String]) {
         bundle = ids
-        pasted = !ids.isEmpty && Set(ids) == lastPasted
         lastData = nil  // copying a shot that was left out should bring it in
         save()
     }
@@ -344,7 +344,7 @@ final class Shelf {
             shots[i].usedIn = nil
         }
         if sent || !strokes.isEmpty {
-            if pasted { bundle = []; pasted = false }
+            used = []
             if !bundle.contains(id) { bundle.append(id) }
         }
         set(strokes, at: i)
@@ -353,21 +353,22 @@ final class Shelf {
     /// How a shot stood before a change to its drawing, its place in the next paste included.
     struct Before {
         fileprivate let shot: Shot
-        fileprivate let bundle: [String], pasted: Bool
-        fileprivate var after: [String] = []
+        fileprivate let bundle: [String], used: [String]
+        fileprivate var after: (bundle: [String], used: [String]) = ([], [])
         var strokes: [Stroke] { shot.drawing ?? [] }
     }
-    func before(_ id: String) -> Before? { shots.first { $0.id == id }.map { Before(shot: $0, bundle: bundle, pasted: pasted) } }
+    func before(_ id: String) -> Before? { shots.first { $0.id == id }.map { Before(shot: $0, bundle: bundle, used: used) } }
     /// Call once the change is made.
-    func settle(_ b: inout Before) { b.after = bundle }
+    func settle(_ b: inout Before) { b.after = (bundle, used) }
 
     /// Takes a change back whole. What's picked goes back too, unless you've picked something else since.
     func undo(_ b: Before) {
         guard let i = shots.firstIndex(where: { $0.id == b.shot.id }) else { return }
         if let d = shots[i].drawn, d != b.shot.drawn { try? fm.removeItem(at: dir.appendingPathComponent(d)) }
-        let used = shots[i].pastedAt != nil
-        if !used { shots[i] = b.shot }
-        if !used, bundle == b.after { bundle = b.bundle; pasted = b.pasted }
+        if shots[i].pastedAt == nil {
+            shots[i] = b.shot
+            if (bundle, used) == b.after { bundle = b.bundle; used = b.used }
+        }
         set(b.strokes, at: i)
     }
 
@@ -423,32 +424,25 @@ final class Shelf {
         s.files.reduce(0) { $0 + ((try? fm.attributesOfItem(atPath: dir.appendingPathComponent($1).path)[.size] as? Int) ?? 0) }
     }
 
-    /// Pasting it again where it just went is a slip far more often than a wish.
-    func isRepeat(in app: String?) -> Bool { pasted && !next.shots.isEmpty && app != nil && app == lastApp }
-
-    /// The paste didn't go through after all: trying again isn't a repeat.
-    func forgetWhere() { lastApp = nil; save() }
-
     /// These didn't make it into the app after all: they're ready again.
     func giveBack(_ ids: [String]) {
         for i in shots.indices where ids.contains(shots[i].id) {
             shots[i].pastedAt = nil
             if let app = lastApp { shots[i].usedIn?.removeAll { $0 == app } }
         }
-        bundle = pasted ? ids : ids + bundle.filter { !ids.contains($0) }  // plus anything copied meanwhile
-        pasted = false
-        lastPasted = []
+        bundle = ids + bundle.filter { !ids.contains($0) }  // plus anything copied meanwhile
+        used = []
         save()
     }
 
-    /// Takes what `next` says, marking it pasted.
+    /// Takes what `next` says, marking it pasted. The bundle is empty after that.
     func takeBatch(for app: String? = nil, now: Date = Date()) -> (shots: [Shot], again: Bool) {
         let (out, again) = next
         guard !out.isEmpty else { return (out, again) }
         let ids = Set(out.map(\.id))
         for i in shots.indices where ids.contains(shots[i].id) { shots[i].pastedAt = now }
-        pasted = true
-        lastPasted = ids
+        bundle = []
+        used = out.map(\.id)
         if !again { lastData = nil }  // after a paste, copying the same picture again starts a new bundle
         lastApp = app
         if let app {

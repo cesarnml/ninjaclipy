@@ -32,13 +32,18 @@ struct PopupContent {
     var shots: [URL] = []       // shown one at a time, with nothing under them; dragging takes them all
     var start = 0               // the one to show first
     var prunable = false        // shots can be left out of the paste
-    var again: (() -> Bool)?    // they've been pasted already
     var title = ""              // only without shots, like `detail`, `after` and `action`
     var detail: String?
     var keys: String?           // drawn as keycaps
     var after: String?
     var action: String?         // a button
     var shake = false           // no, and why
+
+    /// The shortcut was pressed with nothing new since the last paste.
+    static func again(_ n: Int, keys: String) -> PopupContent {
+        PopupContent(title: n == 1 ? "You already pasted this shot" : "You already pasted these \(n) shots",
+                     keys: keys, after: "once more to paste \(n == 1 ? "it" : "them") again", shake: true)
+    }
 }
 
 /// A small panel by whatever you're doing. It never takes focus from the app you're typing in,
@@ -280,7 +285,6 @@ struct PopupView: View {
     private let room = Prefs.popupSize.picture
     @State private var image: NSImage?
     @State private var out: Set<URL> = []
-    @State private var again: Bool
     @State private var overClose = false
     @State private var thrown = false
     @State private var shakes = 0
@@ -289,7 +293,6 @@ struct PopupView: View {
          toggle: @escaping (URL) -> Void, drag: @escaping (_ on: Bool, _ taken: Bool) -> Void) {
         self.c = c; self.flip = flip; self.close = close; self.act = act; self.open = open; self.toggle = toggle; self.drag = drag
         _image = State(initialValue: flip.at.flatMap(NSImage.init(contentsOfFile:)))
-        _again = State(initialValue: c.again?() ?? false)
     }
 
     private var index: Int { c.shots.firstIndex { $0.path == flip.at } ?? 0 }
@@ -307,14 +310,7 @@ struct PopupView: View {
             }
             .overlay(alignment: .topLeading) {
                 if !c.shots.isEmpty, let k = c.keys {
-                    HStack(spacing: 6) {
-                        KeyCaps(keys: k, solid: true)
-                        if again {
-                            Text("again").font(.system(size: 11, weight: .semibold, design: .rounded)).padding(.horizontal, 6).frame(height: 18)
-                                .background(Capsule().fill(Look.key).overlay(Capsule().strokeBorder(Look.keySide)))
-                        }
-                    }
-                    .fixedSize().offset(x: 98, y: top - 10).allowsHitTesting(false)
+                    KeyCaps(keys: k, solid: true).fixedSize().offset(x: 98, y: top - 10).allowsHitTesting(false)
                 }
             }
             .overlay(alignment: .topTrailing) { closeButton.offset(y: top - 9) }
@@ -410,7 +406,6 @@ struct PopupView: View {
     private func flick(_ u: URL) {
         if out.remove(u) == nil { out.insert(u) }
         toggle(u)
-        again = c.again?() ?? false
     }
 }
 

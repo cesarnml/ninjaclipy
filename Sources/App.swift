@@ -69,7 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var lastOtherApp: NSRunningApplication?
     var pasting = false
     var clipHasFiles = false         // Finder's own ⌥⌘V (Move Item Here) is meant when files were copied last
-    var repeatAsked: (app: String, at: Date)?  // a second press in the same app, within a few seconds, means it
+    /// A second press within a few seconds means it. `app`: nil for any. `twin`: it was the newest shot that was asked about.
+    var repeatAsked: (app: String?, at: Date, twin: Bool)?
+    var asking: Bool { repeatAsked.map { Date().timeIntervalSince($0.at) < 7 } == true }
     var heldPolls = 0
     var restoreWork: DispatchWorkItem?
     var before: ClipboardCopy?
@@ -246,7 +248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let s = shelf.add(png, from: lastOtherApp?.bundleIdentifier) { added = s }
         }
         copied = added?.id ?? copied
-        if let s = added { showCount(); if Prefs.popups || welcome.isOpen { showNewShot(s) } }
+        if let s = added { repeatAsked = nil; showCount(); if Prefs.popups || welcome.isOpen { showNewShot(s) } }
     }
 
     func showNewShot(_ s: Shot) {
@@ -257,7 +259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Shots to look through: arrows, leaving one out, a click for the large view, or dragging them all somewhere.
     private func show(_ shots: [Shot], start: Int, at spot: Spot, seconds: Double) {
         let ids = Dictionary(shots.map { (shelf.url($0), $0.id) }) { a, _ in a }
-        popup.show(PopupContent(shots: shots.map(shelf.url), start: start, prunable: true, again: { [weak self] in self?.shelf.next.again == true }, keys: Prefs.pasteKey.text),
+        popup.show(PopupContent(shots: shots.map(shelf.url), start: start, prunable: true, keys: Prefs.pasteKey.text),
                    at: spot, seconds: seconds,
                    onOpen: { [weak self] u in
                        guard let self, let id = ids[u] else { return }
@@ -303,7 +305,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Shows the bundle.
     func showPreview(seconds: Double) {
         guard let app = lastOtherApp else { return }
-        let shots = shelf.next.shots
+        let shots = shelf.batch
         guard !shots.isEmpty else { showNoShots(at: .typing(app)); return }
         show(shots, start: 0, at: .typing(app), seconds: seconds)
     }
@@ -315,7 +317,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let held = KeyCombo.text(keys).count > 1 && NSEvent.modifierFlags.intersection([.option, .command, .shift, .control]) == keys
         heldPolls = held ? heldPolls + 1 : 0
         popup.held = held
-        if heldPolls == 2, !pasting, !NSApp.isActive, !viewer.isOpen, !hotKeys.isEmpty { showPreview(seconds: 2) }
+        // Not over the question about pasting again: the keys are on their way to the second press.
+        if heldPolls == 2, !pasting, !asking, !NSApp.isActive, !viewer.isOpen, !hotKeys.isEmpty { showPreview(seconds: 2) }
     }
 
     // MARK: Hotkeys
@@ -405,8 +408,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         shelf.expire()
         guard let app = NSWorkspace.shared.frontmostApplication, let bid = app.bundleIdentifier else { return }
         if bid == Bundle.main.bundleIdentifier {  // pressed on the shelf itself
-            guard !shelf.next.shots.isEmpty else { return }
-            popup.show(PopupContent(title: "\(plural(shelf.next.shots.count)) ready", detail: "Click into your chat first, then press it there.",
+            guard !shelf.batch.isEmpty else {
+                if !shelf.shots.isEmpty { popup.show(PopupContent(title: "Nothing picked", detail: "Click the shots you want to paste first."), at: .pointer, seconds: 3) }
+                return
+            }
+            popup.show(PopupContent(title: "\(plural(shelf.batch.count)) ready", detail: "Click into your chat first, then press it there.",
                                     keys: Prefs.pasteKey.text), at: .pointer, seconds: 5)
             return
         }
@@ -422,18 +428,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let pid = app.processIdentifier
             let attached = await Task.detached(operation: { Prompt.attached(pid: pid, bid: bid) }).value
             pasting = false
-            let sure = repeatAsked.map { $0.app == bid && Date().timeIntervalSince($0.at) < 7 } == true
+            let sure = asking && (repeatAsked?.app ?? bid) == bid
+            let sureOfTwin = sure && repeatAsked?.twin == true
             repeatAsked = nil
-            let shots = shelf.next.shots
+            let (shots, again) = shelf.next
             guard !shots.isEmpty, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
             guard let attached else {
-                // The app doesn't say what it has, so go by where these went last.
-                if shelf.isRepeat(in: bid), !sure { stopRepeat(shots.count, app, bid) } else { paste(shots, into: app, bid) }
+                if again, !sure { askAgain(shots.count, app, bid) } else { paste(shots, into: app, bid) }
                 return
             }
-            let (which, twin) = Prompt.missing(shots.map(\.file), attached: attached, newestCopied: !sure && copied != nil && copied == shots.last?.id && shots.last?.hasDrawing != true)
+            let (which, twin) = Prompt.missing(shots.map(\.file), attached: attached, newestCopied: !sureOfTwin && copied != nil && copied == shots.last?.id && shots.last?.hasDrawing != true)
             let there = shots.count - which.count - (twin ? 1 : 0)
-            if twin { repeatAsked = (bid, Date()) }
+            if again, !sure, !which.isEmpty { askAgain(shots.count, app, bid); return }
+            if twin { repeatAsked = (bid, Date(), true) }
             guard !which.isEmpty else {
                 _ = shelf.takeBatch(for: bid)  // they're in: the next copy starts afresh
                 showCount()
@@ -445,12 +452,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func stopRepeat(_ n: Int, _ app: NSRunningApplication, _ bid: String) {
-        repeatAsked = (bid, Date())
-        let name = app.localizedName ?? "this app"
-        popup.show(PopupContent(title: n == 1 ? "This shot is already in \(name)" : "These \(n) shots are already in \(name)",
-                                detail: "We stopped a duplicate paste.", keys: Prefs.pasteKey.text, after: "to paste \(n == 1 ? "it" : "them") again", shake: true),
-                   at: .typing(app), seconds: 6)
+    /// Nothing new since the last paste. A slip more often than a wish, so it takes a second press.
+    func askAgain(_ n: Int, _ app: NSRunningApplication, _ bid: String) {
+        repeatAsked = (bid, Date(), false)
+        popup.show(.again(n, keys: Prefs.pasteKey.text), at: .typing(app), seconds: 6)
     }
 
     /// Pastes `shots`, all of the bundle or what's missing of it. `there`: how many were in the prompt already.
@@ -490,8 +495,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 done += round.count
             }
             guard done > 0 else {  // as if it hadn't been pressed
-                if !again { shelf.giveBack(shots.map(\.id)) }
-                shelf.forgetWhere()
+                if again { repeatAsked = (nil, Date(), false) } else { shelf.giveBack(shots.map(\.id)) }
                 showCount()
                 putClipboardBack(after: 0)
                 if !PastePermission.forEverything, NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier {
@@ -504,12 +508,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return
             }
             if done < shots.count {
-                if !again { shelf.giveBack(shots.dropFirst(done).map(\.id)) }  // old shots don't become new ones
+                // Old shots don't become new ones.
+                if again { repeatAsked = (nil, Date(), false) } else { shelf.giveBack(shots.dropFirst(done).map(\.id)) }
                 showCount()
                 popup.show(PopupContent(title: "Pasted \(done) of \(shots.count)", detail: again ? nil : "The rest are still ready.", keys: Prefs.pasteKey.text,
                                         after: again ? "to paste them all again" : "to carry on"), at: .pointer, seconds: 6)
             } else if twin {
-                repeatAsked = (bid, Date())
+                repeatAsked = (bid, Date(), true)
                 popup.show(PopupContent(title: "Added \(done)", detail: "Your latest shot looks like it's already there.", keys: Prefs.pasteKey.text, after: "again to add it"),
                            at: .typing(app), seconds: 6)
             } else if Prefs.popups {
