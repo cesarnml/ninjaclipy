@@ -34,7 +34,7 @@ nav a { display: flex; align-items: center; min-height: 44px; }
 .pressed .ninja { transform: translateY(calc(var(--kh) * .06)); }
 
 .pitch { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 56px; align-items: center; padding-block: clamp(36px, 5.5vh, 64px) clamp(56px, 8vh, 88px); }
-h1 { font-size: clamp(36px, 3.9vw, 48px); }
+h1 { font-size: clamp(36px, 3.9vw, 47px); }
 .pitch p { font-size: 20px; margin-top: 18px; max-width: 46ch; }
 .pitch .get { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 26px; font-size: 17px; }
 

@@ -221,7 +221,7 @@ struct AboutView: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("NinjaClipy").font(.system(size: 38, weight: .heavy, design: .rounded))
-                Text("Take a few screenshots, paste them all at once.").font(.title3).foregroundStyle(.secondary)
+                Text("Copy a few screenshots, paste them all at once.").font(.title3).foregroundStyle(.secondary)
             }
             HStack(spacing: 10) {
                 Text("Version \(version)").monospacedDigit()

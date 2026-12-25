@@ -1,4 +1,4 @@
-<p align="center"><a href="https://ninjaclipy.vercel.app"><img src="site/og.jpg" width="720" alt="NinjaClipy: take a few screenshots, paste them all at once"></a></p>
+<p align="center"><a href="https://ninjaclipy.vercel.app"><img src="site/og.jpg" width="720" alt="NinjaClipy: copy a few screenshots, paste them all at once"></a></p>
 
 <p align="center">
   <a href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg"><b>Download for Mac</b></a>
