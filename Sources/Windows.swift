@@ -137,8 +137,8 @@ struct SettingsView: View {
             Row(title: "Check for updates daily") {
                 Toggle("Check for updates daily", isOn: bind({ app?.updates.automatic ?? false }, { app?.updates.automatic = $0 }))
             }
-            Row(title: "Paste into agents", note: "Your shelf always keeps the full size.") {
-                Picker("Paste into agents", selection: bind({ Prefs.fullSize }, { Prefs.fullSize = $0 })) {
+            Row(title: "Paste size", note: "Your shelf always keeps the full size.") {
+                Picker("Paste size", selection: bind({ Prefs.fullSize }, { Prefs.fullSize = $0 })) {
                     Text("Half size, fewer tokens").tag(false)
                     Text("Full size").tag(true)
                 }.fixedSize()

@@ -381,7 +381,7 @@ struct PopupView: View {
         return ZStack {
             RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.06))
             Image(nsImage: image ?? NSImage()).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 5)).opacity(isOut ? 0.3 : 1)
-            DragShots(urls: taking.isEmpty ? [u] : taking, lean: true, clicked: { open(u) }, changed: drag)
+            DragShots(urls: taking.isEmpty ? [u] : taking, clicked: { open(u) }, changed: drag)
                 .accessibilityAddTraits(.isButton).accessibilityLabel("Make it bigger").accessibilityAction { open(u) }
                 .help(taking.count > 1 ? "Click to see it bigger, or drag all \(taking.count) somewhere" : "Click to see it bigger, or drag it somewhere")
             if n > 1 { Arrows(flip: flip).padding(6) }
@@ -426,16 +426,14 @@ private struct Flying<C: View>: View {
 /// Drags image files out like Finder does, several at once.
 struct DragShots: NSViewRepresentable {
     let urls: [URL]
-    var lean = false  // at half size when an agent is in front; the shelf's go out as they are, to keep
     let clicked: () -> Void
     let changed: (_ on: Bool, _ taken: Bool) -> Void
     func makeNSView(context: Context) -> DragShotsView { DragShotsView() }
-    func updateNSView(_ v: DragShotsView, context: Context) { v.urls = urls; v.lean = lean; v.clicked = clicked; v.changed = changed }
+    func updateNSView(_ v: DragShotsView, context: Context) { v.urls = urls; v.clicked = clicked; v.changed = changed }
 }
 
 final class DragShotsView: NSView, NSDraggingSource {
     var urls: [URL] = []
-    var lean = false
     var clicked: (() -> Void)?
     var changed: ((Bool, Bool) -> Void)?
     private var down: NSPoint?
@@ -444,8 +442,7 @@ final class DragShotsView: NSView, NSDraggingSource {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
         down = event.locationInWindow
-        // The popup never comes to the front, so this is the app you're in.
-        taking = Lean.start(urls, for: lean ? NSWorkspace.shared.frontmostApplication?.bundleIdentifier : nil)
+        taking = Lean.start(urls)
     }
     override func mouseUp(with event: NSEvent) {
         if down != nil { clicked?() }  // a drag would have cleared it

@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-26, 1.2.1)
+# NinjaClipy handoff (2026-12-26, 1.2.2)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
@@ -10,6 +10,9 @@ The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "th
 - **The scenes** (`.scene` in `site/`) are drawn finished in the HTML. `site.js` puts them back to the first frame, starts one when all of it is on screen (or as much as fits), and adds a class per step; a click replays it.
 - **"NinjaClipy saves you tokens"** (`.tokens`): 3,528, 1,176 and 67% are from a real 2300×1534 selection pasted into Claude. Cesar wants it said plainly there, with no footnote about bigger shots; the docs have that.
 - `site/docs/zoom.webp` comes from the app: `--render-ui <folder> --dark` with `NINJACLIPY_SHELF` set to a folder of sample shots, `big.png`.
+
+## What changed in 1.2.2
+- **Every paste and drag is half size**, wherever it goes (`Lean.start`, `putOnClipboard`). Going by the app in front got it wrong while NinjaClipy's own window was in front. Cesar: NinjaClipy is for pasting into agents, and anything else is sprinkles. "Paste size" in Settings turns it off; the shelf keeps the originals. This replaces the rule under 1.2.1.
 
 ## What changed in 1.2.1
 - **Drags from the popup are half size too** when an agent is in front (`Lean.start`). A drag's target isn't known when it starts, so a folder behind Claude gets the small one. Drags from the shelf stay full size: that's where you go to keep one.

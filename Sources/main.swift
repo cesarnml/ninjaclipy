@@ -268,7 +268,7 @@ func selfTest() -> Int32 {
     pn.clear()
     check(((try? FileManager.default.contentsOfDirectory(atPath: pdir.path)) ?? []).filter { $0.hasSuffix(".png") }.isEmpty, "deleting takes both pictures")
 
-    // Half size for agents
+    // Half size
     check(Lean.size(1798, 1504, dpi: 144).map { [$0.w, $0.h] } == [899, 752] && Lean.size(1798, 1504, dpi: 72) == nil && Lean.size(600, 400, dpi: 144) == nil, "halves Retina shots, unless they're small")
     let wide = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1200, pixelsHigh: 800, bitsPerSample: 8, samplesPerPixel: 4,
                                 hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -283,9 +283,8 @@ func selfTest() -> Int32 {
     check(lean != full && lean.lastPathComponent == full.lastPathComponent && NSBitmapImageRep(data: (try? Data(contentsOf: lean)) ?? Data())?.pixelsWide == 600, "a half-size copy with the same name")
     try? FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: full.path)
     check(Lean.url(full) == full, "a picture that changed needs a new copy")
-    let agents = !Prefs.fullSize
-    check(Lean.start([full], for: "com.apple.finder")() == [full] && Lean.start([full], for: nil)() == [full], "a drag with no agent in front takes the picture itself")
-    check((Lean.start([full], for: "com.anthropic.claudefordesktop")() == [lean]) == agents, "a drag with an agent in front takes the half-size copy, unless Settings says full size")
+    check(Lean.start([full], full: false)() == [lean], "a drag takes the half-size copy")
+    check(Lean.start([full], full: true)() == [full], "or the picture itself, if Settings says full size")
     halve(); ln.clear()
     check(!FileManager.default.fileExists(atPath: lean.path), "deleting takes the copy too")
 

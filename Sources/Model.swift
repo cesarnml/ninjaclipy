@@ -90,7 +90,7 @@ enum Prefs {
         }
         set { d.set(newValue.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: "shelfKey") }
     }
-    /// Agents get shots as they are. Off: at half size, for a fraction of the tokens.
+    /// Shots leave as they were copied. Off: at half size, for a fraction of the tokens.
     static var fullSize: Bool {
         get { d.bool(forKey: "fullSize") }
         set { d.set(newValue, forKey: "fullSize") }

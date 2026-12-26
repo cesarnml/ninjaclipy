@@ -67,7 +67,7 @@ Yes. Press Control + Option + Command + S, or choose Show Shelf from the menu ba
 Run Clear NinjaClipy Bundle in Raycast, or press Shift + Command + A on the shelf. The shots stay on your shelf.
 
 **Does it use a lot of tokens?**
-It keeps them down, most of all for selections. Agents charge for a picture by its width and height, and a Retina screenshot has twice as many pixels each way as what you see. So NinjaClipy pastes at half size in the Claude, ChatGPT and Antigravity apps, and the text stays readable. In Claude, a selection can cost a third of the tokens or less. The bigger the shot, the less it saves there, because Claude shrinks big pictures anyway. Small ones go in as they are. Your shelf keeps the full size, and Settings can turn this off.
+It keeps them down, most of all for selections. Agents charge for a picture by its width and height, and a Retina screenshot has twice as many pixels each way as what you see. So NinjaClipy pastes them at half size, and the text stays readable. In Claude, a selection can cost a third of the tokens or less. The bigger the shot, the less it saves there, because Claude shrinks big pictures anyway. Small ones go in as they are. If you want full size, choose it in Settings. Your shelf always keeps the originals.
 
 **Can I circle something?**
 Yes. Open a shot in NinjaClipy Zoom, press P and draw on it. There's nothing to save, Command + Z takes back a line, and the untouched picture stays underneath. If you'd already sent that shot, the drawn one goes in with your next paste.

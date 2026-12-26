@@ -461,7 +461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         guard PastePermission.covers(bid) else { showNotHere(app); return }
         pasting = true
-        let lean = Lean.wanted(bid) ? shelf.next.shots.map(shelf.url) : []
+        let lean = !Prefs.fullSize ? shelf.next.shots.map(shelf.url) : []
         Task { @MainActor in
             let pid = app.processIdentifier
             // The half-size copies are made while the prompt is being read.
@@ -514,7 +514,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         before = pending ?? ClipboardCopy(pb)
         let again = shelf.takeBatch(for: bid).again
         showCount()
-        putOnClipboard(shots, for: bid)
+        putOnClipboard(shots)
         let what = plural(shots.count)
 
         pasting = true
@@ -536,7 +536,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     try? await Task.sleep(nanoseconds: 450_000_000)  // time to read the last one
                     guard pb.changeCount == batchCount else { break }  // something else was copied: it isn't ours to replace
                 }
-                if rounds.count > 1 { putOnClipboard(round, for: bid) }
+                if rounds.count > 1 { putOnClipboard(round) }
                 guard pressPaste(in: app) else { break }
                 done += round.count
             }
@@ -572,10 +572,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func putOnClipboard(_ shots: [Shot], for bid: String) {
+    func putOnClipboard(_ shots: [Shot]) {
         let pb = NSPasteboard.general
         pb.clearContents()
-        pb.writeObjects(shots.map { (Lean.wanted(bid) ? Lean.url(shelf.url($0)) : shelf.url($0)) as NSURL })
+        pb.writeObjects(shots.map { (Prefs.fullSize ? shelf.url($0) : Lean.url(shelf.url($0))) as NSURL })
         lastCount = pb.changeCount
         batchCount = lastCount
     }
