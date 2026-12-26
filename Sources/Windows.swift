@@ -137,6 +137,12 @@ struct SettingsView: View {
             Row(title: "Check for updates daily") {
                 Toggle("Check for updates daily", isOn: bind({ app?.updates.automatic ?? false }, { app?.updates.automatic = $0 }))
             }
+            Row(title: "Paste into agents", note: "Your shelf always keeps the full size.") {
+                Picker("Paste into agents", selection: bind({ Prefs.fullSize }, { Prefs.fullSize = $0 })) {
+                    Text("Half size, fewer tokens").tag(false)
+                    Text("Full size").tag(true)
+                }.fixedSize()
+            }
             offIn
         }
     }
@@ -162,15 +168,17 @@ struct SettingsView: View {
     private var raycast: some View {
         let missing = Command.allCases.filter { Raycast.state($0) == .new }
         return Card(title: "Raycast", symbol: "magnifyingglass", tint: Color(red: 0.95, green: 0.42, blue: 0.3)) {
-            ForEach(Command.allCases, id: \.self) { c in
-                Row(title: c.name) {
-                    HStack(spacing: 10) {
-                        switch Raycast.state(c) {
-                        case .new: Button("Add") { add([c]) }
-                        case .sent: Text("Sent to Raycast").foregroundStyle(.secondary); again(c)
-                        case .added:
-                            HStack(spacing: 5) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Look.coral); Text("Added") }
-                            again(c)
+            VStack(spacing: 4) {  // closer than other settings, so the whole tab fits the window
+                ForEach(Command.allCases, id: \.self) { c in
+                    Row(title: c.name) {
+                        HStack(spacing: 10) {
+                            switch Raycast.state(c) {
+                            case .new: Button("Add") { add([c]) }
+                            case .sent: Text("Sent to Raycast").foregroundStyle(.secondary); again(c)
+                            case .added:
+                                HStack(spacing: 5) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Look.coral); Text("Added") }
+                                again(c)
+                            }
                         }
                     }
                 }

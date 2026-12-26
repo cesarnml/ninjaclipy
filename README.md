@@ -61,7 +61,13 @@ Not in the Claude, ChatGPT and Antigravity apps, Claude Code and Codex included.
 Click into the right one and press the shortcut twice. A paste clears your bundle, so the same screenshots don't end up in your next message by accident. On the first press NinjaClipy tells you that you already pasted them, and on the second it pastes them again. That works until you copy another screenshot. After that, pick them on the shelf.
 
 **Can I choose which shots to paste?**
-Yes. Press Control + Option + Command + S, or choose Show Shelf from the menu bar icon, to see everything you copied in the last 24 hours. Click the ones you want, or draw a rectangle around them, then press Option + Command + V in your chat. Point at one and press Space to open it in NinjaClipy Zoom. You can also drag them out, or delete them.
+Yes. Press Control + Option + Command + S, or choose Show Shelf from the menu bar icon, to see everything you copied in the last 24 hours. Click the ones you want, or draw a rectangle around them, then press Option + Command + V in your chat. Point at one and press Space to open it in NinjaClipy Zoom. You can also drag them out. Press D to delete the one you're pointing at, and Command + Z if you didn't mean it.
+
+**How do I start over with an empty bundle?**
+Run Clear NinjaClipy Bundle in Raycast, or press Shift + Command + A on the shelf. The shots stay on your shelf.
+
+**Does it use a lot of tokens?**
+It keeps them down. Agents charge for a picture by its width and height, and a Retina screenshot has twice as many pixels each way as what you see. NinjaClipy pastes those at half size in the Claude, ChatGPT and Antigravity apps, which is about a quarter of the pixels, and the text stays readable. Small ones go in as they are. Your shelf keeps the full size, and Settings can turn this off.
 
 **Can I circle something?**
 Yes. Open a shot in NinjaClipy Zoom, press P and draw on it. There's nothing to save, Command + Z takes back a line, and the untouched picture stays underneath. If you'd already sent that shot, the drawn one goes in with your next paste.
@@ -70,7 +76,7 @@ Yes. Open a shot in NinjaClipy Zoom, press P and draw on it. There's nothing to 
 Yes. Settings has their size and where they show up: bottom right, bottom center or near your cursor. You can also turn them off, and then you only see one when you ask for it or a paste needs you.
 
 **Does it work with Raycast?**
-Yes. Settings has four commands to add: paste, open the shelf, open Settings and clear the shelf. Other launchers can open `ninjaclipy://shelf`, `ninjaclipy://settings` and `ninjaclipy://clear`. Clearing always asks first. `ninjaclipy://paste` works only from Raycast, Alfred and LaunchBar, so a web page can't paste for you.
+Yes. Settings has six commands to add: paste, open your newest shot in NinjaClipy Zoom, open the shelf, open Settings, clear the bundle and clear the shelf. Other launchers can open `ninjaclipy://zoom`, `ninjaclipy://shelf`, `ninjaclipy://settings` and `ninjaclipy://clear`. Clearing the shelf always asks first. `ninjaclipy://paste` and `ninjaclipy://clear-bundle` work only from Raycast, Alfred and LaunchBar, so a web page can't do either for you.
 
 **Does it work with Antigravity?**
 Yes. Antigravity keeps only the first picture of a paste, so NinjaClipy pastes them one after another. You still press the keys once.

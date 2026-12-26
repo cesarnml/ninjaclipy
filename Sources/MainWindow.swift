@@ -150,8 +150,11 @@ final class MainWindow: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Esc closes. On the shelf, Space enlarges the shot under the pointer and ⌘A picks everything.
+    /// Esc closes. On the shelf, Space enlarges the shot under the pointer and D deletes it, ⌘Z brings it back,
+    /// ⌘A picks everything and ⇧⌘A nothing.
     private func key(_ e: NSEvent) -> Bool {
+        // Return still held down from picking the command in Raycast isn't a yes.
+        if model.confirming, e.isARepeat, [36, 76].contains(e.keyCode) { return true }
         guard let w = window, w.isKeyWindow, w.attachedSheet == nil, !KeyRecorder.recording else { return false }
         let flags = e.modifierFlags.intersection([.command, .option, .control, .shift])
         if e.keyCode == 53, flags.isEmpty {
@@ -165,9 +168,17 @@ final class MainWindow: NSObject, NSWindowDelegate {
             if !e.isARepeat { model.enlarge?(id) }
         default:
             // By letter, since A moves on French keyboards; by place where the layout has no A.
-            let c = e.charactersIgnoringModifiers?.lowercased() ?? ""
-            guard flags == .command, c == "a" || (e.keyCode == 0 && c.unicodeScalars.first?.isASCII != true) else { return false }
-            model.pickAll?()
+            var c = e.charactersIgnoringModifiers?.lowercased() ?? ""
+            if c.unicodeScalars.first?.isASCII != true { c = [0: "a", 2: "d", 6: "z"][e.keyCode] ?? "" }
+            switch (c, flags) {
+            case ("a", .command): model.pickAll?()
+            case ("a", [.command, .shift]): model.pickNone?()
+            case ("z", .command): return model.undelete?() == true
+            case ("d", []), ("\u{7F}", []):  // ⌫ too
+                guard let id = model.hovered else { return false }
+                if !e.isARepeat { model.delete?(id) }
+            default: return false
+            }
         }
         return true
     }
@@ -184,6 +195,9 @@ final class MainWindow: NSObject, NSWindowDelegate {
     /// Its own minimum isn't always asked, by window managers for one.
     func windowWillResize(_ w: NSWindow, to s: NSSize) -> NSSize { NSSize(width: max(s.width, Self.least.width), height: max(s.height, Self.least.height)) }
 
+    /// The keys are the shelf's again once Delete All has been answered.
+    func windowDidEndSheet(_ n: Notification) { if NSApp.isActive { window?.makeKeyAndOrderFront(nil) } }
+
     func windowWillClose(_ n: Notification) {
         monitor.map(NSEvent.removeMonitor)
         monitor = nil
@@ -192,6 +206,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         window = nil  // built afresh next time, so nothing in it runs while it's closed
         model.confirming = false
         model.hovered = nil
+        app?.shelf.forgetDropped()
         // While you're being shown where to click, that card has to stay up.
         Stage.closed(w, hide: app?.guide.running != true)
     }
@@ -260,14 +275,32 @@ struct AboutView: View {
 
 // MARK: - Raycast
 
-/// `ninjaclipy://shelf` and friends, for Raycast and other launchers. Any app or web page can open one, so the first
-/// three do nothing without you: clearing asks first. Pasting is only for launchers you run yourself.
+/// `ninjaclipy://shelf` and friends, for Raycast and other launchers. Any app or web page can open one, so deleting
+/// asks first, and pasting and clearing the bundle are only for launchers you run yourself.
 enum Command: String, CaseIterable {
-    case paste, shelf, settings, clear
-    var name: String { ["paste": "NinjaClipy Paste", "shelf": "NinjaClipy Shelf", "settings": "NinjaClipy Settings", "clear": "Clear NinjaClipy Shelf"][rawValue]! }
+    case paste, zoom, shelf, settings, clearBundle = "clear-bundle", clear
+    var name: String {
+        switch self {
+        case .paste: return "NinjaClipy Paste"
+        case .zoom: return "NinjaClipy Zoom"
+        case .shelf: return "NinjaClipy Shelf"
+        case .settings: return "NinjaClipy Settings"
+        case .clearBundle: return "Clear NinjaClipy Bundle"
+        case .clear: return "Clear NinjaClipy Shelf"
+        }
+    }
     var link: String { "ninjaclipy://\(rawValue)" }
     /// One of Raycast's own icons: it takes no others from an import.
-    var icon: String { ["paste": "image", "shelf": "layers", "settings": "cog", "clear": "trash"][rawValue]! }
+    var icon: String {
+        switch self {
+        case .paste: return "image"
+        case .zoom: return "magnifying-glass"
+        case .shelf: return "layers"
+        case .settings: return "cog"
+        case .clearBundle: return "eraser"
+        case .clear: return "trash"
+        }
+    }
 
     init?(_ u: URL) {
         guard u.scheme?.lowercased() == "ninjaclipy", let h = u.host?.lowercased() else { return nil }

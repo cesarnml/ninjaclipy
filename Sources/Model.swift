@@ -90,6 +90,11 @@ enum Prefs {
         }
         set { d.set(newValue.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: "shelfKey") }
     }
+    /// Agents get shots as they are. Off: at half size, for a fraction of the tokens.
+    static var fullSize: Bool {
+        get { d.bool(forKey: "fullSize") }
+        set { d.set(newValue, forKey: "fullSize") }
+    }
     /// Commands handed to Raycast, and commands that have been run from it.
     static var raycastSent: Set<String> {
         get { Set(d.stringArray(forKey: "raycastSent") ?? []) }
@@ -110,12 +115,12 @@ enum PopupPlace: String { case near, center, corner }
 
 enum PopupSize: String {
     case small, medium, large
-    /// Room for the picture. The card is a little wider.
+    /// Room for the picture. The card is a little wider. Small is the size of the Mac's own screenshot preview.
     var picture: NSSize {
         switch self {
-        case .small: return NSSize(width: 264, height: 150)
-        case .medium: return NSSize(width: 344, height: 244)
-        case .large: return NSSize(width: 544, height: 374)
+        case .small: return NSSize(width: 206, height: 133)
+        case .medium: return NSSize(width: 290, height: 187)
+        case .large: return NSSize(width: 430, height: 278)
         }
     }
 }
@@ -233,11 +238,13 @@ final class Shelf {
             if idx.used == nil, idx.pasted ?? fresh.isEmpty { used = bundle; bundle = [] }
             lastApp = idx.lastApp
         }
-        // A file the index doesn't know about is left over from a crash: remove it.
+        // A file the index doesn't know about was deleted, or is left over from a crash: remove it.
         let known = Set(shots.flatMap(\.files))
         for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".png") && !known.contains(f) {
-            try? fm.removeItem(at: dir.appendingPathComponent(f))
+            erase(f)
         }
+        let half = Lean.dir(for: dir)
+        for f in (try? fm.contentsOfDirectory(atPath: half.path)) ?? [] where !known.contains(f) { try? fm.removeItem(at: half.appendingPathComponent(f)) }
         pruneBundle()
         finishDrawings()
     }
@@ -258,7 +265,7 @@ final class Shelf {
     func add(_ png: Data, from app: String? = nil, now: Date = Date()) -> Shot? {
         guard !png.isEmpty, png.count <= maxShotBytes, png != lastData else { return nil }
         let id = "\(Int(now.timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(6))"
-        let shot = Shot(id: id, date: now, pastedAt: nil, bytes: png.count, name: shotName(now, taken: Set(shots.map(\.file))), app: app)
+        let shot = Shot(id: id, date: now, pastedAt: nil, bytes: png.count, name: shotName(now, taken: Set((shots + dropped.flatMap(\.shots)).map(\.file))), app: app)
         do { try png.write(to: url(shot), options: .atomic) } catch { return nil }
         lastData = png
         shots.append(shot)
@@ -281,16 +288,29 @@ final class Shelf {
     /// Removes shots older than the lifetime. Returns true if anything went.
     @discardableResult
     func expire(now: Date = Date()) -> Bool {
-        let old = shots.filter { now.timeIntervalSince($0.date) > shotLifetime }.map(\.id)
-        if old.isEmpty { return false }
+        func isOld(_ s: Shot) -> Bool { now.timeIntervalSince(s.date) > shotLifetime }
+        let gone = dropped.flatMap(\.shots).filter(isOld)
+        if !gone.isEmpty {  // the rest can still be brought back
+            gone.flatMap(\.files).forEach(erase)
+            for i in dropped.indices { dropped[i].shots.removeAll(where: isOld) }
+            dropped.removeAll { $0.shots.isEmpty }
+        }
+        let old = shots.filter(isOld).map(\.id)
+        if old.isEmpty { return !gone.isEmpty }
         remove(old)
         return true
     }
 
-    func remove(_ ids: [String]) {
+    /// The picture, and the half-size copy of it if there is one.
+    private func erase(_ file: String) {
+        try? fm.removeItem(at: dir.appendingPathComponent(file))
+        try? fm.removeItem(at: Lean.dir(for: dir).appendingPathComponent(file))
+    }
+
+    func remove(_ ids: [String], keepingFiles: Bool = false) {
         let set = Set(ids)
         for s in shots where set.contains(s.id) {
-            s.files.forEach { try? fm.removeItem(at: dir.appendingPathComponent($0)) }
+            if !keepingFiles { s.files.forEach(erase) }
             unfinished[s.id] = nil
         }
         shots.removeAll { set.contains($0.id) }
@@ -298,13 +318,50 @@ final class Shelf {
         save()
     }
 
-    /// Deleted by hand.
+    /// Shots deleted by hand, with what was picked before and after. Their files stay until `forgetDropped`; if the app
+    /// stops before that, the next launch removes them as strays.
+    private struct Dropped {
+        var shots: [Shot]
+        let undrawn: [String]
+        let bundle: [String], used: [String]
+        var after: (bundle: [String], used: [String]) = ([], [])
+    }
+    private var dropped: [Dropped] = []
+    var canUndrop: Bool { !dropped.isEmpty }
+
+    /// Deleted by hand, and `undrop` brings them back.
     func drop(_ ids: [String]) {
-        remove(ids)
+        let gone = list(ids)
+        guard !gone.isEmpty else { return }
+        var d = Dropped(shots: gone, undrawn: ids.filter { unfinished[$0] != nil }, bundle: bundle, used: used)
+        remove(ids, keepingFiles: true)
+        d.after = (bundle, used)
+        dropped.append(d)
         lastData = nil  // copying the same picture again should bring it back
     }
 
-    func clear() { remove(shots.map(\.id)); lastData = nil }
+    /// Brings back what was deleted last. Picked again too, unless you've picked something else since.
+    func undrop() {
+        guard let d = dropped.popLast() else { return }
+        shots = (shots + d.shots).sorted { $0.date < $1.date }
+        if (bundle, used) == d.after { bundle = d.bundle; used = d.used }
+        for id in d.undrawn { unfinished[id] = 0 }
+        pruneBundle()
+        save()
+        finishDrawings()
+    }
+
+    /// Now they're really gone.
+    func forgetDropped() {
+        dropped.flatMap(\.shots).flatMap(\.files).forEach(erase)
+        dropped = []
+    }
+
+    /// Deletes everything, for good.
+    func clear() { forgetDropped(); remove(shots.map(\.id)); lastData = nil }
+
+    /// Starts afresh: nothing to paste, and nothing to paste again. The shots stay on the shelf.
+    func clearBundle() { used = []; pick([]) }
 
     /// Something other than an image was copied: copying the last image again is deliberate.
     func forgetLast() { lastData = nil }
@@ -364,7 +421,7 @@ final class Shelf {
     /// Takes a change back whole. What's picked goes back too, unless you've picked something else since.
     func undo(_ b: Before) {
         guard let i = shots.firstIndex(where: { $0.id == b.shot.id }) else { return }
-        if let d = shots[i].drawn, d != b.shot.drawn { try? fm.removeItem(at: dir.appendingPathComponent(d)) }
+        if let d = shots[i].drawn, d != b.shot.drawn { erase(d) }
         if shots[i].pastedAt == nil {
             shots[i] = b.shot
             if (bundle, used) == b.after { bundle = b.bundle; used = b.used }
@@ -377,7 +434,7 @@ final class Shelf {
         shots[i].drawing = strokes.isEmpty ? nil : strokes
         if strokes.isEmpty {
             unfinished[id] = nil
-            if let d = shots[i].drawn { try? fm.removeItem(at: dir.appendingPathComponent(d)) }
+            if let d = shots[i].drawn { erase(d) }
             shots[i].drawn = nil
             shots[i].bytes = size(of: shots[i])
             save()

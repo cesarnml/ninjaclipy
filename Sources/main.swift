@@ -50,7 +50,7 @@ func selfTest() -> Int32 {
 
     s.add(img(5), now: t0.addingTimeInterval(4))
     let five = s.batch[0]
-    s.drop([five.id])
+    s.drop([five.id]); s.forgetDropped()
     check(s.batch.isEmpty && !FileManager.default.fileExists(atPath: s.url(five).path), "dropping deletes the shot")
     check(s.add(img(5), now: t0.addingTimeInterval(5)) != nil, "a dropped image can be copied again")
 
@@ -131,6 +131,32 @@ func selfTest() -> Int32 {
     check(k.next.shots.isEmpty, "nothing picked, nothing pasted")
     check([ShelfFilter.all, .unused, .pastedInto("a"), .takenIn("x")].map { f in k.shots.filter(f.keeps).count } == [7, 3, 4, 0], "filters the shelf")
 
+    // Deleting, and taking it back
+    let u = Shelf(dir: dir.appendingPathComponent("seven"))
+    for i in 1...4 { u.add(img(UInt8(i)), now: day.addingTimeInterval(Double(i))) }
+    let four = u.shots.map(\.id)
+    u.drop([four[1]]); u.drop([four[3], four[0]])
+    check(u.shots.map(\.id) == [four[2]] && u.bundle == [four[2]], "deleting takes shots off the shelf and out of the bundle")
+    u.undrop()
+    check(u.shots.map(\.id) == [four[0], four[2], four[3]] && Set(u.bundle) == [four[0], four[2], four[3]], "⌘Z brings back the last ones deleted, in their place and picked")
+    u.undrop()
+    check(u.shots.map(\.id) == four && u.bundle == four && !u.canUndrop, "and again for the ones before")
+    check(u.shots.allSatisfy { FileManager.default.fileExists(atPath: u.url($0).path) }, "pictures and all")
+    u.drop([four[0]]); u.pick([four[2]]); u.undrop()
+    check(u.shots.count == 4 && u.bundle == [four[2]], "what you picked since stays picked")
+    let gone = u.url(u.shots[0])
+    u.drop([four[3]]); u.drop([four[0]]); u.expire(now: day.addingTimeInterval(shotLifetime + 1.5))
+    check(!FileManager.default.fileExists(atPath: gone.path) && u.canUndrop, "a deleted shot doesn't outlive its 24 hours")
+    u.undrop()
+    check(u.shots.map(\.id) == Array(four[1...]) && !u.canUndrop, "and the younger ones can still come back")
+    u.drop([four[1]])
+    let left = u.dir.appendingPathComponent(u.shots[0].file)
+    u.clear()
+    check(!u.canUndrop && u.shots.isEmpty && !FileManager.default.fileExists(atPath: left.path)
+          && ((try? FileManager.default.contentsOfDirectory(atPath: u.dir.path)) ?? []).filter { $0.hasSuffix(".png") }.isEmpty, "deleting everything is for good")
+    u.add(img(1), now: day); _ = u.takeBatch(for: "a"); u.clearBundle()
+    check(u.next.shots.isEmpty && u.shots.count == 1, "clearing the bundle keeps the shots, and offers nothing to paste again")
+
     // Clipboard put back as it was
     let pb = NSPasteboard(name: .init("ninjaclipy-test-\(UUID().uuidString)"))
     pb.clearContents()
@@ -190,11 +216,11 @@ func selfTest() -> Int32 {
     check(range(abcd, from: "c", to: "a") == ["a", "b", "c"] && range(abcd, from: nil, to: "b") == ["b"] && range(abcd, from: "gone", to: "b") == ["b"], "⇧-click picks a run")
 
     // Links and Raycast
-    check(Command(URL(string: "ninjaclipy://shelf")!) == .shelf && Command(URL(string: "ninjaclipy://CLEAR/")!) == .clear, "reads our links")
+    check(Command(URL(string: "ninjaclipy://shelf")!) == .shelf && Command(URL(string: "ninjaclipy://CLEAR/")!) == .clear && Command(URL(string: "ninjaclipy://clear-bundle")!) == .clearBundle, "reads our links")
     check(Command(URL(string: "ninjaclipy://nope")!) == nil && Command(URL(string: "https://shelf")!) == nil, "ignores others")
     check(Launcher.sender() == nil, "no launcher, no trust")
     let ctx = URLComponents(url: Raycast.importURL(v2: true)!, resolvingAgainstBaseURL: false)?.queryItems?.first?.value ?? ""
-    check((try? JSONSerialization.jsonObject(with: Data(ctx.utf8)) as? [[String: String]])?.map { $0["link"] } == ["ninjaclipy://paste", "ninjaclipy://shelf", "ninjaclipy://settings", "ninjaclipy://clear"], "hands Raycast its commands")
+    check((try? JSONSerialization.jsonObject(with: Data(ctx.utf8)) as? [[String: String]])?.map { $0["link"] } == ["ninjaclipy://paste", "ninjaclipy://zoom", "ninjaclipy://shelf", "ninjaclipy://settings", "ninjaclipy://clear-bundle", "ninjaclipy://clear"], "hands Raycast its commands")
 
     // Only what's missing from the prompt
     func miss(_ a: [String], _ copied: Bool = false) -> String { let m = Prompt.missing(["1.png", "2.png", "3.png"], attached: a, newestCopied: copied); return "\(m.paste)\(m.twin)" }
@@ -237,8 +263,28 @@ func selfTest() -> Int32 {
     pn.draw([], on: pid); pn.settle(&was)
     check(pn.bundle == [other, pid], "clearing one that was sent puts the clean one in")
     check(pn.shots[0].file == pn.shots[0].original && (try? Data(contentsOf: pn.url(pn.shots[0]))) == blank, "clearing the drawing brings it back as it was")
+    pn.draw([line], on: pid); pn.drop([pid]); pn.undrop()
+    check(pn.shots[0].hasDrawing && pn.shots[0].file.contains(" drawn"), "a drawing not finished yet comes back with its shot")
     pn.clear()
     check(((try? FileManager.default.contentsOfDirectory(atPath: pdir.path)) ?? []).filter { $0.hasSuffix(".png") }.isEmpty, "deleting takes both pictures")
+
+    // Half size for agents
+    check(Lean.size(1798, 1504, dpi: 144).map { [$0.w, $0.h] } == [899, 752] && Lean.size(1798, 1504, dpi: 72) == nil && Lean.size(600, 400, dpi: 144) == nil, "halves Retina shots, unless they're small")
+    let wide = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1200, pixelsHigh: 800, bitsPerSample: 8, samplesPerPixel: 4,
+                                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    wide.size = NSSize(width: 600, height: 400)
+    let ln = Shelf(dir: dir.appendingPathComponent("eight"))
+    ln.add(wide.representation(using: .png, properties: [:])!, now: day)
+    let full = ln.url(ln.shots[0])
+    func halve() { let done = DispatchSemaphore(value: 0); Task.detached { await Lean.make([full]); done.signal() }; done.wait() }
+    check(Lean.url(full) == full, "no copy yet: the picture itself")
+    halve()
+    let lean = Lean.url(full)
+    check(lean != full && lean.lastPathComponent == full.lastPathComponent && NSBitmapImageRep(data: (try? Data(contentsOf: lean)) ?? Data())?.pixelsWide == 600, "a half-size copy with the same name")
+    try? FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: full.path)
+    check(Lean.url(full) == full, "a picture that changed needs a new copy")
+    halve(); ln.clear()
+    check(!FileManager.default.fileExists(atPath: lean.path), "deleting takes the copy too")
 
     // A one-at-a-time paste that stopped halfway
     let g = Shelf(dir: dir.appendingPathComponent("four"))
@@ -294,6 +340,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
     }
     sm.tab = .shelf
     draw(NSHostingView(rootView: ViewerView(model: ViewerModel(), flip: Flipper(some.shots.map(\.id), at: some.shots.last?.id), shelf: some, toggle: { _ in }, draw: { _, _ in }, close: {})), NSSize(width: 1400, height: 900), "big.png")
+    for (n, enter) in [("", true), ("-link", false)] { let v = NSHostingView(rootView: DeleteAll(count: 5, enter: enter, cancel: {}, delete: {})); draw(v, v.fittingSize, "delete-all\(n).png") }
     let urls = some.shots.suffix(3).map(some.url)
     popup(PopupContent(shots: Array(urls.suffix(1)), prunable: true, keys: "⌥⌘V"), "popup-new.png")
     popup(PopupContent(shots: urls, prunable: true, keys: "⌥⌘V"), "popup-bundle.png")

@@ -41,6 +41,7 @@ final class ShelfModel: ObservableObject {
     @Published var filter = ShelfFilter.all
     @Published var tab = Tab.shelf
     @Published var confirming = false    // asking whether to delete everything
+    var enterDeletes = false             // Return says yes: only when you asked for it yourself, not a web page
     @Published var band: Set<String>?    // what a rectangle being drawn would pick
     var hovered: String?
     var anchor: String?                  // the last shot clicked: ⇧-click picks from here
@@ -48,6 +49,10 @@ final class ShelfModel: ObservableObject {
     // Set by the shelf, which knows what's showing.
     var enlarge: ((String) -> Void)?
     var pickAll: (() -> Void)?
+    var pickNone: (() -> Void)?
+    var delete: ((String) -> Void)?
+    var undelete: (() -> Bool)?          // false: there was nothing to bring back
+    func confirm(enter: Bool) { enterDeletes = enter; confirming = true }
     func refresh() { tick += 1 }
 }
 
@@ -106,11 +111,23 @@ struct ShelfView: View {
             model.hovered = nil
             model.enlarge = enlarge
             model.pickAll = { shelf.pick(Array(Set(shelf.bundle).union(shots.map(\.id)))); changed() }
+            model.pickNone = { shelf.pick([]); changed() }
+            model.delete = { id in if shots.contains(where: { $0.id == id }) { delete([id]) } }
+            model.undelete = {
+                guard shelf.canUndrop else { return false }
+                shelf.undrop(); changed()
+                return true
+            }
         }
-        .confirmationDialog("Delete all \(shelf.shots.count) shots?", isPresented: $model.confirming) {
-            Button("Delete All", role: .destructive) { shelf.clear(); model.filter = .all; changed() }
-        } message: { Text("You can't get them back.") }
+        .sheet(isPresented: $model.confirming) {
+            DeleteAll(count: shelf.shots.count, enter: model.enterDeletes, cancel: { model.confirming = false }) {
+                model.confirming = false
+                shelf.clear(); model.filter = .all; changed()
+            }
+        }
     }
+
+    private func delete(_ ids: [String]) { model.hovered = nil; shelf.drop(ids); changed() }
 
     private var filters: some View {
         let taken = apps(shelf.shots.compactMap(\.app)), used = apps(shelf.shots.flatMap { $0.usedIn ?? [] })
@@ -119,7 +136,7 @@ struct ShelfView: View {
                 chip("All", .all)
                 chip("Not used yet", .unused)
                 if !taken.isEmpty {
-                    Text("Taken in").foregroundStyle(.secondary).padding(.leading, 12)
+                    Text("Copied from").foregroundStyle(.secondary).padding(.leading, 12)
                     ForEach(taken, id: \.self) { chip(appName($0), .takenIn($0), icon: appIcon($0)) }
                 }
                 if !used.isEmpty {
@@ -193,7 +210,7 @@ struct ShelfView: View {
                              click: { click(s) },
                              zoom: { enlarge(s.id) },
                              dropped: { if picked.contains(s.id) { dragged() } },
-                             remove: { model.hovered = nil; shelf.drop([s.id]); changed() },
+                             remove: { delete([s.id]) },
                              hover: { model.hovered = $0 ? s.id : model.hovered == s.id ? nil : model.hovered })
                         .background(GeometryReader { g in Color.clear.preference(key: Frames.self, value: [s.id: g.frame(in: .named("grid"))]) })
                 }
@@ -239,7 +256,9 @@ struct ShelfView: View {
                 Text("pastes \(n == 1 ? "it" : "them") wherever you're typing").foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            if !shots.isEmpty {
+            if shelf.canUndrop {
+                HStack(spacing: 6) { KeyCaps(keys: "⌘Z"); Text("brings back what you deleted").foregroundStyle(.secondary) }.lineLimit(1)
+            } else if !shots.isEmpty {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 6) { KeyCaps(keys: "Space"); Text("enlarges the one you point at").foregroundStyle(.secondary) }
                     HStack(spacing: 6) { KeyCaps(keys: "Space"); Text("enlarges").foregroundStyle(.secondary) }
@@ -247,15 +266,45 @@ struct ShelfView: View {
                 }
                 .lineLimit(1)
             }
-            if n > 0 { Button("Deselect All") { shelf.pick([]); changed() } }
+            if n > 0 { Button { shelf.pick([]); changed() } label: { HStack(spacing: 6) { Text("Deselect All"); Text("⇧⌘A").foregroundStyle(.secondary) } } }
             Menu("Delete") {
-                if n > 0 { Button("Delete \(n) Picked") { shelf.drop(shelf.bundle); changed() } }
-                Button("Delete All…") { model.confirming = true }
+                if n > 0 { Button("Delete \(n) Picked") { delete(shelf.bundle) } }
+                Button("Delete All…") { model.confirm(enter: true) }
             }
             .fixedSize().disabled(shelf.shots.isEmpty)
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
         .background(Look.card)
+    }
+}
+
+/// Asks before deleting everything: the one delete that can't be undone.
+struct DeleteAll: View {
+    let count: Int
+    let enter: Bool   // Return deletes
+    let cancel: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(count == 1 ? "Delete your only shot?" : "Delete all \(count) shots?").font(.system(size: 17, weight: .bold, design: .rounded))
+            Text("You can't get \(count == 1 ? "it" : "them") back.").foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                key("Cancel", "esc", Color.primary, Color.primary.opacity(0.12), cancel).keyboardShortcut(.cancelAction)
+                key("Delete All", enter ? "↩" : nil, .white, Look.header, delete).keyboardShortcut(enter ? .defaultAction : nil)
+            }
+            .padding(.top, 12)
+        }
+        .padding(22).frame(width: 340).background(Look.card)
+    }
+
+    private func key(_ title: String, _ hint: String?, _ ink: Color, _ fill: Color, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            HStack(spacing: 7) { Text(title).fontWeight(.semibold); if let hint { Text(hint).opacity(0.75) } }
+                .foregroundStyle(ink).frame(maxWidth: .infinity).frame(height: 34)
+                .background(RoundedRectangle(cornerRadius: 9).fill(fill)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(title)
     }
 }
 
@@ -287,6 +336,10 @@ struct ShotCell: View {
             .overlay(alignment: .topLeading) {
                 if on { Check(on: true).padding(8).allowsHitTesting(false) }
             }
+            .overlay(alignment: .bottomLeading) {
+                Text(shot.date, style: .time).font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
+                    .padding(.horizontal, 7).padding(.vertical, 3).background(Capsule().fill(.black.opacity(0.7))).padding(8).allowsHitTesting(false)
+            }
             .overlay(alignment: .bottomTrailing) {
                 if shot.hasDrawing {
                     Image(systemName: "pencil").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
@@ -298,13 +351,12 @@ struct ShotCell: View {
                 if over {
                     HStack(spacing: 6) {
                         tool("arrow.up.left.and.arrow.down.right", "Make it bigger (Space)", zoom)
-                        tool("trash", "Delete", remove)
+                        tool("trash", "Delete (D)", remove)
                     }.padding(8)
                 }
             }
             HStack(spacing: 5) {
                 if let a = shot.app { Image(nsImage: appIcon(a)).resizable().frame(width: 16, height: 16); Text(appName(a)).lineLimit(1) }
-                Text(shot.date, style: .time).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 if let used = shot.usedIn, !used.isEmpty {
                     Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary)

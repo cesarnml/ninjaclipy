@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-25, 1.1.0)
+# NinjaClipy handoff (2026-12-26, 1.2.0)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
@@ -9,6 +9,14 @@ The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "th
 - **Each section sells one reason to use the app.** No internal details: paste order and "since your last paste" stay in the docs. No setup section: the app teaches setup, and the docs have the steps.
 - **The scenes** (`.scene` in `site/`) are drawn finished in the HTML. `site.js` puts them back to the first frame, starts one when all of it is on screen (or as much as fits), and adds a class per step; a click replays it.
 - `site/docs/zoom.webp` comes from the app: `--render-ui <folder> --dark` with `NINJACLIPY_SHELF` set to a folder of sample shots, `big.png`.
+
+## What changed in 1.2.0
+- **Half-size pastes for agents** (`Lean.swift`). Models charge by a picture's width and height, not its file size: Claude one token per 28×28 dots, OpenAI per 32×32. A Retina shot (144 dpi) goes into the apps in `Prompt.readable` at half size, about a quarter of the pixels. Tested on random text at 9 to 13 points: one letter in 720 misread, an I for an l. Full-screen shots gain little in Claude's app, which shrinks pictures to 2000 pixels wide itself. Small shots, 1x screens, dragging and every other app (Finder too) get the picture as it was copied. The copies are made at the press, in `Shelf/Half`, under the same name (smart paste goes by names) and dated like the original, which is how a stale one is told apart.
+- **Deleting one shot can be undone** (`Shelf.drop`, `undrop`): D, ⌫ or the trash icon, then ⌘Z. The files stay until the shelf closes. Delete All can't be undone, so it's the one that asks. Return says yes, except when a web page opened the link, since you may be typing.
+- **Deselect All is ⇧⌘A.** Not Esc: picking, Esc, then pasting is how the shelf gets used.
+- **Copied from** (was "Taken in") counts NinjaClipy itself: `frontApp` says where a copy comes from, `lastOtherApp` where a paste goes. The time sits on the picture now.
+- **Raycast:** NinjaClipy Zoom (newest shot) and Clear NinjaClipy Bundle (keeps the shots, launchers only). Cesar wanted no shortcuts of our own for these. A link can bring NinjaClipy to the front with no window, so `stepBack` returns you to your app.
+- **Popups are smaller.** Small is 206×133, measured from the Mac's own screenshot preview.
 
 ## What changed in 1.1.0
 - **A paste empties the bundle** (`Shelf.bundle`), and what it held moves to `Shelf.used`. With nothing new, `⌥⌘V` in any app says "You already pasted these 3 shots" (`askAgain`); a second press within 7 seconds pastes them. A new copy ends that. Cesar first wanted a setting for it; the second press won because a paste into the wrong place shouldn't mean picking the shots again.

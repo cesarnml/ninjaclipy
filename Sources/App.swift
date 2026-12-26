@@ -66,7 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var copied: String?              // the shot that's on the clipboard as it was copied
     var failedKeys: [String] = []
     var lastCount = 0
-    var lastOtherApp: NSRunningApplication?
+    var lastOtherApp: NSRunningApplication?   // where a paste goes
+    var frontApp: String?                     // where a copy comes from: NinjaClipy counts, a launcher doesn't
     var pasting = false
     var clipHasFiles = false         // Finder's own ⌥⌘V (Move Item Here) is meant when files were copied last
     /// A second press within a few seconds means it. `app`: nil for any. `twin`: it was the newest shot that was asked about.
@@ -140,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         opened = []
     }
 
-    func applicationWillTerminate(_ note: Notification) { shelf?.finishDrawings() }
+    func applicationWillTerminate(_ note: Notification) { shelf?.finishDrawings(); shelf?.forgetDropped() }
 
     // MARK: Awake or not
 
@@ -187,13 +188,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .paste: if from != nil { pasteFromLauncher() }  // never because a web page asked
         case .shelf: showShelf()
         case .settings: showSettings()
+        case .zoom: zoomNewest()
+        case .clearBundle: if from != nil { clearBundle() }  // never because a web page asked
         case .clear:
             shelf.expire()
             if shelf.shots.isEmpty { popup.show(PopupContent(title: "The shelf is already empty"), at: .pointer, seconds: 2.5); return }
             showShelf()
-            DispatchQueue.main.async { self.main.model.confirming = true }  // it slides out of the window, which has to be up
+            DispatchQueue.main.async { self.main.model.confirm(enter: from != nil) }  // it slides out of the window, which has to be up
         case nil: break
         }
+    }
+
+    /// The newest shot in NinjaClipy Zoom. The arrows go through the bundle if it's in there, otherwise through everything.
+    func zoomNewest() {
+        poll()
+        shelf.expire()
+        guard shelf.shots.last != nil else { showNoShots(at: .pointer); return }
+        popup.hideNow()
+        stepBack()
+        // A launcher gives the keyboard back to the app you were in as it closes. Zoom has to come after that to have it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in
+            guard let s = shelf.shots.last else { return }
+            viewer.show(flipThrough(s.id, showing: shelf.shots.map(\.id), picked: Set(shelf.bundle)), at: s.id, app: self)
+        }
+    }
+
+    /// Opening a link can bring NinjaClipy to the front with no window to show for it. The app you were in goes back there.
+    func stepBack() {
+        if NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) { lastOtherApp?.activate(options: [.activateIgnoringOtherApps]) }
+    }
+
+    /// Lets go of what the next paste holds. The shots stay on the shelf.
+    func clearBundle() {
+        guard awake, !pasting else { return }
+        poll()  // a shot copied just before is part of it
+        viewer.close()
+        stepBack()
+        let n = shelf.batch.count
+        repeatAsked = nil
+        shelf.clearBundle()
+        showCount()
+        popup.show(n == 0 ? PopupContent(title: "Your bundle is already empty")
+                          : PopupContent(title: "Bundle cleared", detail: n == 1 ? "The shot is still on your shelf." : "The \(n) shots are still on your shelf."), at: .pointer, seconds: 2.5)
     }
 
     /// As if you'd pressed the shortcut where you were typing: the launcher has to be out of the way first.
@@ -245,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let t = shotType(for: item.types.map(\.rawValue)),
                   let d = item.data(forType: NSPasteboard.PasteboardType(t)),
                   let png = pngData(d, type: t) else { continue }
-            if let s = shelf.add(png, from: lastOtherApp?.bundleIdentifier) { added = s }
+            if let s = shelf.add(png, from: frontApp) { added = s }
         }
         copied = added?.id ?? copied
         if let s = added { repeatAsked = nil; showCount(); if Prefs.popups || welcome.isOpen { showNewShot(s) } }
@@ -384,7 +420,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func finderWants(_ front: String?) -> Bool { front == "com.apple.finder" && clipHasFiles && Prefs.pasteKey == .paste }
 
     func track(_ app: NSRunningApplication) {
-        if let b = app.bundleIdentifier, b != Bundle.main.bundleIdentifier, !Launcher.known.contains(b) { lastOtherApp = app }
+        guard let b = app.bundleIdentifier, !Launcher.known.contains(b) else { return }
+        frontApp = b
+        if b != Bundle.main.bundleIdentifier { lastOtherApp = app }
     }
 
     @objc func frontAppChanged(_ n: Notification) {
@@ -422,12 +460,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         guard PastePermission.covers(bid) else { showNotHere(app); return }
-        guard !asked else { paste(shelf.next.shots, into: app, bid); return }  // the menu said how many
         pasting = true
+        let lean = Lean.wanted(bid) ? shelf.next.shots.map(shelf.url) : []
         Task { @MainActor in
             let pid = app.processIdentifier
-            let attached = await Task.detached(operation: { Prompt.attached(pid: pid, bid: bid) }).value
+            // The half-size copies are made while the prompt is being read.
+            async let made: Void = Lean.make(lean)
+            let attached = asked ? nil : await Task.detached(operation: { Prompt.attached(pid: pid, bid: bid) }).value
+            await made
             pasting = false
+            if asked {  // the menu said how many
+                let shots = shelf.next.shots
+                if !shots.isEmpty, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid { paste(shots, into: app, bid) }
+                return
+            }
             let sure = asking && (repeatAsked?.app ?? bid) == bid
             let sureOfTwin = sure && repeatAsked?.twin == true
             repeatAsked = nil
@@ -468,7 +514,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         before = pending ?? ClipboardCopy(pb)
         let again = shelf.takeBatch(for: bid).again
         showCount()
-        putOnClipboard(shots)
+        putOnClipboard(shots, for: bid)
         let what = plural(shots.count)
 
         pasting = true
@@ -490,7 +536,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     try? await Task.sleep(nanoseconds: 450_000_000)  // time to read the last one
                     guard pb.changeCount == batchCount else { break }  // something else was copied: it isn't ours to replace
                 }
-                if rounds.count > 1 { putOnClipboard(round) }
+                if rounds.count > 1 { putOnClipboard(round, for: bid) }
                 guard pressPaste(in: app) else { break }
                 done += round.count
             }
@@ -526,10 +572,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func putOnClipboard(_ shots: [Shot]) {
+    func putOnClipboard(_ shots: [Shot], for bid: String) {
         let pb = NSPasteboard.general
         pb.clearContents()
-        pb.writeObjects(shots.map { shelf.url($0) as NSURL })
+        pb.writeObjects(shots.map { (Lean.wanted(bid) ? Lean.url(shelf.url($0)) : shelf.url($0)) as NSURL })
         lastCount = pb.changeCount
         batchCount = lastCount
     }

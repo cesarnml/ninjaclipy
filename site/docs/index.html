@@ -97,14 +97,17 @@
 <tr><td><kbd>⇧</kbd> click</td><td>Picks everything from the last one you clicked to this one</td></tr>
 <tr><td>Drag from empty space</td><td>Draws a rectangle that picks what it touches. Hold <kbd>⇧</kbd> or <kbd>⌘</kbd> to add to what’s picked</td></tr>
 <tr><td><kbd>⌘</kbd><kbd>A</kbd></td><td>Picks everything showing</td></tr>
+<tr><td><kbd>⇧</kbd><kbd>⌘</kbd><kbd>A</kbd></td><td>Unpicks everything, so you start with an empty bundle</td></tr>
+<tr><td><kbd>D</kbd> or <kbd>⌫</kbd></td><td>Deletes the one you’re pointing at</td></tr>
+<tr><td><kbd>⌘</kbd><kbd>Z</kbd></td><td>Brings back what you deleted, until you close the shelf</td></tr>
 <tr><td><kbd>Space</kbd></td><td>Opens the one you’re pointing at in NinjaClipy Zoom</td></tr>
 <tr><td>Drag a shot</td><td>Takes it, or all the picked ones, to another app</td></tr>
 </tbody></table>
-<p>Use the filters at the top to find shots you haven’t used, or the ones from one app. Shots delete themselves after 24 hours; Delete does it sooner.</p>
+<p>Use the filters at the top to find shots you haven’t used, or the ones from one app. Shots delete themselves after 24 hours; Delete does it sooner. Delete All asks first, because that one can’t be undone: <kbd>↩</kbd> deletes, <kbd>Esc</kbd> cancels.</p>
 </section>
 <section id="zoom">
 <h2>NinjaClipy Zoom</h2>
-<p>See the whole bundle large, choose what goes in, and draw on it. To open it, click the picture in the NinjaClipy Popup, or point at a shot on the shelf and press <kbd>Space</kbd>.</p>
+<p>See the whole bundle large, choose what goes in, and draw on it. To open it, click the picture in the NinjaClipy Popup, or point at a shot on the shelf and press <kbd>Space</kbd>. The Raycast command NinjaClipy Zoom goes straight to your newest shot.</p>
 <div class="fig"><img src="/docs/zoom.webp" width="1800" height="1157" alt="One screenshot filling the screen, with a crooked button circled in red pen and a strip of small ones below it" loading="lazy"></div>
 <table><tbody>
 <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Flip through</td></tr>
@@ -130,19 +133,22 @@
 <ul>
 <li><strong>Shortcuts:</strong> click one and press the new keys. If they shake, they weren’t set: another app or macOS has them, and your old ones still work. The keys you hold to see the bundle can be changed too.</li>
 <li><strong>Popups:</strong> small, medium or large, at the bottom right, bottom center or near your cursor. Turn them off and you only see one when you ask for it or a paste needs you.</li>
+<li><strong>Paste into agents:</strong> half size or full size. Agents charge for a picture by its width and height, and a Retina screenshot has twice as many pixels each way as what you see. At half size it’s about a quarter of the pixels, and the text stays readable. This is for the Claude, ChatGPT and Antigravity apps. Small shots, shots from a screen that isn’t Retina, and pastes anywhere else go in as they are, and your shelf keeps the full size. Pick full size if your agent has trouble with tiny text.</li>
 <li><strong>Appearance:</strong> light, dark, or the same as your Mac.</li>
 <li><strong>Off in these apps:</strong> NinjaClipy’s shortcuts step aside in the apps you tick.</li>
 </ul>
 </section>
 <section id="raycast">
 <h2>Raycast and other launchers</h2>
-<p>If you have Raycast, Settings has four commands for it: NinjaClipy Paste, NinjaClipy Shelf, NinjaClipy Settings and Clear NinjaClipy Shelf. Add All sends them together, or add just the ones you want. Raycast doesn’t tell us which ones you have, so each gets its check mark the first time you use it there.</p>
+<p>If you have Raycast, Settings has six commands for it: NinjaClipy Paste, NinjaClipy Zoom, NinjaClipy Shelf, NinjaClipy Settings, Clear NinjaClipy Bundle and Clear NinjaClipy Shelf. Clearing the bundle keeps your shots on the shelf; clearing the shelf deletes them. Add All sends them together, or add just the ones you want. Raycast doesn’t tell us which ones you have, so each gets its check mark the first time you use it there.</p>
 <p>In another launcher, open these links:</p>
 <table><tbody>
+<tr><td><code>ninjaclipy://zoom</code></td><td>Opens your newest shot in NinjaClipy Zoom</td></tr>
 <tr><td><code>ninjaclipy://shelf</code></td><td>Opens the shelf</td></tr>
 <tr><td><code>ninjaclipy://settings</code></td><td>Opens Settings</td></tr>
 <tr><td><code>ninjaclipy://clear</code></td><td>Deletes every shot, after asking you</td></tr>
 <tr><td><code>ninjaclipy://paste</code></td><td>Pastes the bundle. Works only from Raycast, Alfred and LaunchBar, so a web page can’t paste for you</td></tr>
+<tr><td><code>ninjaclipy://clear-bundle</code></td><td>Empties the bundle and keeps the shots. Works only from those three, too</td></tr>
 </tbody></table>
 </section>
 <section id="privacy">
