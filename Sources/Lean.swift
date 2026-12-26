@@ -3,7 +3,8 @@ import AppKit
 // MARK: - Half-size copies, for agents
 
 /// A model is charged for a picture by its width and height. A Retina screenshot has twice the dots each way that you saw
-/// on screen, so at half that an agent still reads the text, for about a quarter of the tokens.
+/// on screen, so at half that an agent still reads the text. A selection can take a third of the tokens or less.
+/// Bigger shots save less, since Claude's app shrinks anything wider than 2000 dots itself.
 /// The copies have the names of the originals, since that's how a paste knows what's in the prompt already.
 enum Lean {
     /// The agents. Anywhere else, Finder for one, a shot goes in as it was copied.
@@ -28,6 +29,15 @@ enum Lean {
         await withTaskGroup(of: Void.self) { g in
             for u in urls where url(u) == u { g.addTask(priority: .userInitiated) { make(u) } }
         }
+    }
+
+    /// For a drag: starts on the copies, and gives back what to drag once it's time, waiting for them if need be.
+    /// Where a drag will land isn't known when it starts, so `bid` is the app in front.
+    static func start(_ urls: [URL], for bid: String?) -> () -> [URL] {
+        guard let bid, wanted(bid) else { return { urls } }
+        let done = DispatchSemaphore(value: 0)
+        Task.detached(priority: .userInitiated) { await make(urls); done.signal() }
+        return { _ = done.wait(timeout: .now() + 2); return urls.map(url) }
     }
 
     private static func make(_ u: URL) {

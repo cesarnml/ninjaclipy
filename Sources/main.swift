@@ -283,6 +283,9 @@ func selfTest() -> Int32 {
     check(lean != full && lean.lastPathComponent == full.lastPathComponent && NSBitmapImageRep(data: (try? Data(contentsOf: lean)) ?? Data())?.pixelsWide == 600, "a half-size copy with the same name")
     try? FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: full.path)
     check(Lean.url(full) == full, "a picture that changed needs a new copy")
+    let agents = !Prefs.fullSize
+    check(Lean.start([full], for: "com.apple.finder")() == [full] && Lean.start([full], for: nil)() == [full], "a drag with no agent in front takes the picture itself")
+    check((Lean.start([full], for: "com.anthropic.claudefordesktop")() == [lean]) == agents, "a drag with an agent in front takes the half-size copy, unless Settings says full size")
     halve(); ln.clear()
     check(!FileManager.default.fileExists(atPath: lean.path), "deleting takes the copy too")
 

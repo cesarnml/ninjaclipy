@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-26, 1.2.0)
+# NinjaClipy handoff (2026-12-26, 1.2.1)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
@@ -9,6 +9,10 @@ The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "th
 - **Each section sells one reason to use the app.** No internal details: paste order and "since your last paste" stay in the docs. No setup section: the app teaches setup, and the docs have the steps.
 - **The scenes** (`.scene` in `site/`) are drawn finished in the HTML. `site.js` puts them back to the first frame, starts one when all of it is on screen (or as much as fits), and adds a class per step; a click replays it.
 - `site/docs/zoom.webp` comes from the app: `--render-ui <folder> --dark` with `NINJACLIPY_SHELF` set to a folder of sample shots, `big.png`.
+
+## What changed in 1.2.1
+- **Drags from the popup are half size too** when an agent is in front (`Lean.start`). A drag's target isn't known when it starts, so a folder behind Claude gets the small one. Drags from the shelf stay full size: that's where you go to keep one.
+- **What half size saves:** Claude's app shrinks pictures to 2000 pixels wide, so the bigger the shot, the less half size saves: nothing at 4112 wide, about 40% on a 14-inch MacBook Pro's whole screen. A 2300×1534 selection went from about 3,500 tokens to 1,176 (width/28 × height/28, each rounded up). Never promise "a quarter".
 
 ## What changed in 1.2.0
 - **Half-size pastes for agents** (`Lean.swift`). Models charge by a picture's width and height, not its file size: Claude one token per 28×28 dots, OpenAI per 32×32. A Retina shot (144 dpi) goes into the apps in `Prompt.readable` at half size, about a quarter of the pixels. Tested on random text at 9 to 13 points: one letter in 720 misread, an I for an l. Full-screen shots gain little in Claude's app, which shrinks pictures to 2000 pixels wide itself. Small shots, 1x screens, dragging and every other app (Finder too) get the picture as it was copied. The copies are made at the press, in `Shelf/Half`, under the same name (smart paste goes by names) and dated like the original, which is how a stale one is told apart.
