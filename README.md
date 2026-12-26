@@ -1,94 +1,87 @@
-<p align="center"><a href="https://ninjaclipy.vercel.app"><img src="site/og.jpg" width="720" alt="NinjaClipy: copy a few screenshots, paste them all at once"></a></p>
+<p align="center"><a href="https://ninjaclipy.vercel.app"><img src="https://ninjaclipy.vercel.app/readme/hero.webp" width="720" alt="NinjaClipy: copy a few screenshots, paste them all at once. The ninja throws three screenshots into a prompt."></a></p>
 
 <p align="center">
   <a href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg"><b>Download for Mac</b></a>
   &nbsp;·&nbsp; <a href="https://ninjaclipy.vercel.app">Website</a>
+  &nbsp;·&nbsp; <a href="https://ninjaclipy.vercel.app/docs">Docs</a>
   &nbsp;·&nbsp; Free, macOS 13 or later
 </p>
 
 You're showing your agent a bug that takes four screenshots to explain. Copy one, paste it, go back, copy the next, paste it. Again, and again...
 
-NinjaClipy lets you copy all four first. Then press **Option + Command + V** and they all land in your message, oldest first. Made for the Claude, Codex and Antigravity apps.
+NinjaClipy lets you copy all four first. Then press **Option + Command + V** and they all land in your message. Made for the Claude, Codex and Antigravity apps.
 
-## How it works
+## NinjaClipy saves you tokens
 
-1. **Copy screenshots as you go.** Each one pops up as you copy it, and the menu bar keeps count.
-2. **Press Option + Command + V** in Claude, Codex, Antigravity, or wherever you're typing. They all go in.
-3. **That's it.** There's nothing to clean up. Shots delete themselves after 24 hours.
+The bigger your screenshots, the more tokens your agent charges you. NinjaClipy shrinks them to half size, and your agent can still read everything.
 
-Not sure what you're about to paste? Hold **Option + Command** for a moment and NinjaClipy shows you. Point at it and flip through with the arrow keys, click a check mark to leave a shot out, or click the picture to open it in NinjaClipy Zoom. You can drag them from there too.
+<p align="center"><a href="https://ninjaclipy.vercel.app"><img src="https://ninjaclipy.vercel.app/readme/tokens.webp" width="640" alt="The ninja slashes a screenshot's price from 3,528 tokens to 1,176. A sticker says: 67% off, you saved 2,352 tokens."></a></p>
 
-Press again after adding a few more, and only the ones that aren't in your message yet go in.
+## Edit the whole batch before you paste
 
-The shortcuts can be changed in Settings. There's a guide to everything on [the website](https://ninjaclipy.vercel.app/docs).
+Hold **Option + Command** to see what you're about to paste, then click it to open NinjaClipy Zoom. Press **X** to exclude a screenshot you don't need. Press **P** to draw on one, like a circle around the button that's three pixels off.
 
-Want to keep the shots? Press the same shortcut in a Finder folder.
+<p align="center"><a href="https://ninjaclipy.vercel.app/docs#zoom"><img src="https://ninjaclipy.vercel.app/readme/zoom.webp" width="640" alt="NinjaClipy Zoom flips through five screenshots, leaves one out, and circles a crooked button on the last one."></a></p>
 
 ## Install
 
-[Download NinjaClipy](https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg), open it, and drag the ninja to Applications.
-
-Or with Homebrew:
+[Download NinjaClipy](https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg), open it, and drag the ninja to Applications. Or with Homebrew:
 
 ```bash
 brew install --cask cesarnml/ninjaclipy/ninjaclipy
 ```
 
-It's early days. If something feels off, [tell me](https://github.com/cesarnml/ninjaclipy/issues).
+Setup takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/docs#start).
 
-## Questions
+## NinjaClipy is safe
 
-**Why does macOS warn me about it?**
-To paste for you, NinjaClipy needs a permission macOS describes as controlling your whole Mac, and it says so in red. It says that about every app that can press a key for you. NinjaClipy keeps your data private. Always: it never sends your screenshots anywhere. Pasting hands them to the app you chose, and that's all.
+To paste for you, it needs a permission macOS describes as controlling your whole Mac, and it says so in red. It says that about every app that can press a key for you. NinjaClipy keeps your data private. Always.
 
-Setup takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/docs#start). Until you allow it, no screenshots are kept and the shortcuts are off.
-
-**Is it safe?**
-Yes. Ask your agent to check:
+Ask your agent to check:
 
 ```
 Read the source code of NinjaClipy, a Mac app: https://github.com/cesarnml/ninjaclipy
 It asks for macOS's Accessibility permission. In plain words: what does it do with that, what does it save, what does it send anywhere, and is there anything I should worry about?
 ```
 
-**Which screenshots does it pick up?**
-The ones you copy. On a Mac with standard settings that's Control + Shift + Command + 3 for the whole screen and Control + Shift + Command + 4 for a selection; Settings shows yours. Screenshots saved as files aren't supported: macOS shows its preview for a few seconds before there's a file. Copying is instant.
+## Questions
 
-**Will it paste the same screenshot twice?**
-Not in the Claude, ChatGPT and Antigravity apps, Claude Code and Codex included. When you press the shortcut, NinjaClipy reads the names of the pictures already attached to your message and adds only what's missing. If you pasted your latest one with Command + V, it leaves that one out too, and pressing again adds it anyway. The names are never saved or sent.
+<details>
+<summary><b>Which screenshots does it pick up?</b></summary>
 
-**What if I pasted into the wrong place?**
-Click into the right one and press the shortcut twice. A paste clears your bundle, so the same screenshots don't end up in your next message by accident. On the first press NinjaClipy tells you that you already pasted them, and on the second it pastes them again. That works until you copy another screenshot. After that, pick them on the shelf.
+The ones you copy. On a Mac with standard settings that's **Control + Shift + Command + 3** for the whole screen and **Control + Shift + Command + 4** for a selection. Screenshots saved as files aren't supported.
 
-**Can I choose which shots to paste?**
-Yes. Press Control + Option + Command + S, or choose Show Shelf from the menu bar icon, to see everything you copied in the last 24 hours. Click the ones you want, or draw a rectangle around them, then press Option + Command + V in your chat. Point at one and press Space to open it in NinjaClipy Zoom. You can also drag them out. Press D to delete the one you're pointing at, and Command + Z if you didn't mean it.
+</details>
 
-**How do I start over with an empty bundle?**
-Run Clear NinjaClipy Bundle in Raycast, or press Shift + Command + A on the shelf. The shots stay on your shelf.
+<details>
+<summary><b>Will it paste the same screenshot twice?</b></summary>
 
-**Does it use a lot of tokens?**
-It keeps them down, most of all for selections. Agents charge for a picture by its width and height, and a Retina screenshot has twice as many pixels each way as what you see. So NinjaClipy pastes them at half size, and the text stays readable. In Claude, a selection can cost a third of the tokens or less. The bigger the shot, the less it saves there, because Claude shrinks big pictures anyway. Small ones go in as they are. If you want full size, choose it in Settings. Your shelf always keeps the originals.
+Not in the Claude, ChatGPT and Antigravity apps, Claude Code and Codex included. It checks which screenshots are already in your message and adds only what's missing.
 
-**Can I circle something?**
-Yes. Open a shot in NinjaClipy Zoom, press P and draw on it. There's nothing to save, Command + Z takes back a line, and the untouched picture stays underneath. If you'd already sent that shot, the drawn one goes in with your next paste.
+</details>
 
-**Can I change the popups?**
-Yes. Settings has their size and where they show up: bottom right, bottom center or near your cursor. You can also turn them off, and then you only see one when you ask for it or a paste needs you.
+<details>
+<summary><b>What if I pasted into the wrong place?</b></summary>
 
-**Does it work with Raycast?**
-Yes. Settings has six commands to add: paste, open your newest shot in NinjaClipy Zoom, open the shelf, open Settings, clear the bundle and clear the shelf. Other launchers can open `ninjaclipy://zoom`, `ninjaclipy://shelf`, `ninjaclipy://settings` and `ninjaclipy://clear`. Clearing the shelf always asks first. `ninjaclipy://paste` and `ninjaclipy://clear-bundle` work only from Raycast, Alfred and LaunchBar, so a web page can't do either for you.
+Click into the right one and press the shortcut twice. The first press tells you that you already pasted them, and the second pastes them again.
 
-**Does it work with Antigravity?**
-Yes. Antigravity keeps only the first picture of a paste, so NinjaClipy pastes them one after another. You still press the keys once.
+</details>
 
-**Does it change my normal copy and paste?**
-No. Command + V pastes what you last copied, same as always.
+<details>
+<summary><b>Does it change my normal copy and paste?</b></summary>
 
-**Where do my screenshots go?**
-Into NinjaClipy's own folder on your Mac, until they expire. They leave only when you paste them somewhere. The app goes online once a day to look for an update, and you can turn that off.
+No. **Command + V** pastes what you last copied, same as always.
 
-**How do I remove it?**
-Quit it from the menu bar and drag it to the Trash.
+</details>
+
+<details>
+<summary><b>Where do my screenshots go?</b></summary>
+
+Into NinjaClipy's own folder on your Mac, and they delete themselves after 24 hours. They leave only when you paste them or drag them out.
+
+</details>
+
+Everything else is in [the docs](https://ninjaclipy.vercel.app/docs). If something feels off, [tell me](https://github.com/cesarnml/ninjaclipy/issues).
 
 ## For developers
 
@@ -103,6 +96,7 @@ Plain Swift, in `Sources/`. The first build downloads [Sparkle](https://sparkle-
 
 - Self-test: `build/NinjaClipy.app/Contents/MacOS/NinjaClipy --selftest`
 - Draw the windows to PNGs: `--render-ui <folder> [--dark]`
+- Record the pictures above again, after changing them on the website: `uv run --with playwright python record.py`
 - Try it with a separate shelf: `open -n --env NINJACLIPY_SHELF=/some/folder build/NinjaClipy.app`
 - Release (maintainer): bump both versions in `Info.plist`, commit, push, then `./release.sh [--beta] "What changed"`. `./release.sh --promote` turns a beta into the latest release.
 
