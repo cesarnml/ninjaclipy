@@ -53,8 +53,20 @@ ninja.decode().catch(() => {}).then(() => setTimeout(() => {
 
 // The scenes further down: classes added on a clock, [ms, class], with a - to take one off. site.css does the moving.
 // They're drawn finished, start once all of one is on screen (or as much as fits), and play again on a click.
+const price = document.querySelector('.tokens b')
+let falling
+function count() {
+  const start = performance.now()
+  const tick = now => {
+    const t = Math.min(1, Math.max(0, now - start) / 700)
+    price.textContent = Math.round(3528 - 2352 * (1 - (1 - t) ** 3)).toLocaleString('en-US')
+    if (t < 1) falling = requestAnimationFrame(tick)
+  }
+  falling = requestAnimationFrame(tick)
+}
 const scenes = {
   dupes: [[600, 'down'], [790, '-down'], [900, 'drop'], [1500, 'told']],
+  tokens: [[900, 'down'], [1090, '-down'], [1150, 'slash'], [1480, 'shrink'], [1480, 'count'], [2250, 'sold'], [3100, 'look']],
   zoom: [[700, 'go'], [1350, 'tap'], [1470, 'open'], [1470, '-pk'], [2400, 'at2'], [2800, 'at3'], [3200, 'at4'],
     [3900, 'px'], [3930, 'x4'], [4150, '-px'], [4800, 'at5'], [5500, 'pp'], [5530, 'pen-on'], [5750, '-pp'], [6000, 'draw']],
   shelf: [[500, 'c1'], [900, 'shift'], [1200, 'c2'], [1200, 'band-on'], [1300, 's4'], [1700, 's3'], [2150, 'band-off'], [2250, '-shift'],
@@ -64,7 +76,8 @@ for (const [name, steps] of Object.entries(scenes)) {
   const el = document.querySelector('.scene.' + name)
   let clock = []
   const step = s => {
-    if (/^at\d$/.test(s)) el.dataset.at = s[2]
+    if (s === 'count') count()
+    else if (/^at\d$/.test(s)) el.dataset.at = s[2]
     else if (s[0] === '-') el.classList.remove(s.slice(1))
     else el.classList.add(s)
   }
@@ -72,6 +85,7 @@ for (const [name, steps] of Object.entries(scenes)) {
   const ready = () => {
     clock.forEach(clearTimeout)
     el.className = `scene ${name} run cut`
+    if (name === 'tokens') { cancelAnimationFrame(falling); price.textContent = '3,528' }
     if (name === 'zoom') { el.dataset.at = 1; el.classList.add('pk', 'up') }  // the popup is up already, its keys held
     el.offsetWidth
     el.classList.remove('cut')

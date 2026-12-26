@@ -8,6 +8,7 @@ The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "th
 ## Landing page (after 0.9.5)
 - **Each section sells one reason to use the app.** No internal details: paste order and "since your last paste" stay in the docs. No setup section: the app teaches setup, and the docs have the steps.
 - **The scenes** (`.scene` in `site/`) are drawn finished in the HTML. `site.js` puts them back to the first frame, starts one when all of it is on screen (or as much as fits), and adds a class per step; a click replays it.
+- **"NinjaClipy saves you tokens"** (`.tokens`): 3,528, 1,176 and 67% are from a real 2300×1534 selection pasted into Claude. Cesar wants it said plainly there, with no footnote about bigger shots; the docs have that.
 - `site/docs/zoom.webp` comes from the app: `--render-ui <folder> --dark` with `NINJACLIPY_SHELF` set to a folder of sample shots, `big.png`.
 
 ## What changed in 1.2.1
