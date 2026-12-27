@@ -85,3 +85,4 @@ Quit NinjaClipy first, or both copies answer the shortcut. This one behaves as i
 ## Still to do
 - Dragging from the new popup into Claude, Codex and Antigravity, by hand.
 - The README, the site and its docs, together with the release.
+  - The landing page shows that Drag & Drop is part of Paste, not a different product: Paste does everything Drag & Drop does, and adds to it (Cesar). It's true in the app: with Paste set up, you can still drag from the popup.
