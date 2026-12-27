@@ -294,37 +294,36 @@ It asks for macOS's Accessibility permission. In plain words: what does it do wi
 """
 
 final class WelcomeModel: ObservableObject {
-    enum Page { case ask, done }
-    @Published var page = Page.ask
+    enum Page { case choose, done }
+    @Published var page = Page.choose
+    @Published var active = true   // the window is in front
     @Published var tick = 0
 }
 
-/// A stand-in until the welcome screen with the two pills (`docs/no-permission-mode.md`): drag and drop, or set up pasting.
-/// Then well done. Always the same size, so nothing jumps.
+/// Drag and drop, or set up pasting; then well done. Always the same size, so nothing jumps.
 struct WelcomeView: View {
     @ObservedObject var model: WelcomeModel
     let allow: () -> Void
     let done: (_ login: Bool) -> Void
     @State var login: Bool
-    @State var asked = false   // the prompt has been copied
-    static let size = NSSize(width: 460, height: 590)
+    var asked = false
+    static let size = NSSize(width: 800, height: 720)
 
     var body: some View {
         let _ = model.tick
         VStack(spacing: 0) {
-            ZStack(alignment: .bottom) {
-                Look.header
-                if let n = NSImage(named: model.page == .done ? "NinjaThumbs" : "Ninja") { Image(nsImage: n).resizable().scaledToFit().frame(height: model.page == .done ? 188 : 170).padding(.bottom, model.page == .done ? 0 : 10).accessibilityHidden(true) }
-            }
-            .frame(height: 210)
-            VStack(spacing: 14) {
-                switch model.page {
-                case .ask: ask
-                case .done: finished
+            switch model.page {
+            case .choose: ChoiceView(login: $login, active: model.active, pick: { $0 == .paste ? allow() : done(login) }, asked: asked)
+            case .done:
+                ZStack(alignment: .bottom) {
+                    Look.header
+                    if let n = NSImage(named: "NinjaThumbs") { Image(nsImage: n).resizable().scaledToFit().frame(height: 216).accessibilityHidden(true) }
                 }
+                .frame(height: ChoiceView.header)
+                VStack(spacing: 14) { finished }
+                    .multilineTextAlignment(.center).padding(.top, 30).padding(.bottom, 28)
+                    .frame(width: 400).frame(maxHeight: .infinity, alignment: .top)
             }
-            .multilineTextAlignment(.center).padding(.horizontal, 36).padding(.top, 26).padding(.bottom, 20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(width: Self.size.width, height: Self.size.height).background(Look.ground)
         .overlay { if model.page == .done { Confetti() } }
@@ -333,29 +332,6 @@ struct WelcomeView: View {
 
     private func title(_ s: String) -> some View { Text(s).font(.system(size: 25, weight: .heavy, design: .rounded)).accessibilityAddTraits(.isHeader) }
     private func words(_ s: String) -> some View { Text(s).font(.system(size: 14)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-    private func quiet(_ s: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Text(s).font(.system(size: 13)).foregroundStyle(.secondary).padding(4).contentShape(Rectangle()) }.buttonStyle(.plain)
-    }
-
-    @ViewBuilder private var ask: some View {
-        title("NinjaClipy is ready to use")
-        words("Press \(Prefs.pasteKey.text), then drag your screenshots in.")
-        BigKey(title: "Start Using Drag & Drop") { done(login) }.padding(.top, 6)
-        words("Or have NinjaClipy paste them for you. It needs a permission, and takes about a minute to set up.").padding(.top, 14)
-        Button("Set Up Paste", action: allow).controlSize(.large)
-        Toggle("Open at login", isOn: $login).tint(Look.coral)
-        Spacer(minLength: 0)
-        VStack(spacing: 8) {
-            Text(asked ? "Prompt copied.\nPaste it to your agent to have NinjaClipy's code reviewed." : "NinjaClipy is safe. Your agent can check the code for you.")
-                .font(.system(size: 13)).foregroundStyle(.secondary).frame(height: 34, alignment: .bottom)
-            CopyKey(title: "Copy Safety Review Prompt") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(trustQuestion, forType: .string)
-                asked = true
-            }
-        }
-    }
-
     private func line(_ what: String, _ keys: String, _ tint: Color?) -> some View {
         HStack { Text(what); Spacer(); KeyCaps(keys: keys, tint: tint) }
     }
@@ -433,24 +409,6 @@ struct Confetti: View {
     }
 }
 
-/// The one button to press, drawn like a key from the landing page.
-struct BigKey: View {
-    let title: String
-    let act: () -> Void
-    @State private var over = false
-    var body: some View {
-        Button(action: act) {
-            Text(title).font(.system(size: 16, weight: .bold, design: .rounded)).foregroundStyle(.white).padding(.horizontal, 26).frame(height: 44)
-                .background {
-                    RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.6, green: 0.16, blue: 0.13)).offset(y: 4)
-                    RoundedRectangle(cornerRadius: 12).fill(ninjaRed.opacity(1)).brightness(over ? 0.05 : 0)
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).keyboardShortcut(.defaultAction).onHover { over = $0 }
-    }
-}
-
 /// A quieter button that copies something, and says so for a few seconds. Always the same width.
 struct CopyKey: View {
     let title: String
@@ -496,7 +454,7 @@ final class Welcome: NSObject, NSWindowDelegate {
 
     func show() {
         if window == nil {
-            model.page = PastePermission.ready ? .done : .ask
+            model.page = PastePermission.ready ? .done : .choose
             let host = NSHostingController(rootView: view())
             host.sizingOptions = []  // or it makes room for a title bar it runs under
             let w = NSWindow(contentViewController: host)
@@ -520,10 +478,13 @@ final class Welcome: NSObject, NSWindowDelegate {
     }
 
     private func advance() {
-        if model.page == .ask, PastePermission.ready { model.page = .done }
-        if model.page != .ask, !PastePermission.ready { model.page = .ask }
+        if model.page == .choose, PastePermission.ready { model.page = .done }
+        if model.page != .choose, !PastePermission.ready { model.page = .choose }
         model.tick += 1
     }
+
+    func windowDidBecomeKey(_ notification: Notification) { model.active = true }
+    func windowDidResignKey(_ notification: Notification) { model.active = false }
 
     func windowWillClose(_ notification: Notification) {
         timer?.invalidate()

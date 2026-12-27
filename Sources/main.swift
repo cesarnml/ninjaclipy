@@ -321,6 +321,8 @@ func selfTest() -> Int32 {
     check(NSPasteboard.general.changeCount == clip, "the clipboard was never touched")
     check(PopupContent.dragHint(1) == "Drag this shot into your chat" && PopupContent.alreadyPasted(2) == "You already pasted these 2 shots", "says what to do")
     NSStatusBar.system.removeStatusItem(np.statusItem)
+    check(spelled("⌃⇧⌘4") == "Control + Shift + Command + 4" && spelled("⌥⌘Space") == "Option + Command + Space", "spells out a shortcut")
+    check(Side.allCases == [.paste, .drag] && Side.allCases.allSatisfy { Bundle.main.url(forResource: $0.video, withExtension: "mp4") != nil && NSImage(named: $0.video) != nil && NSImage(named: $0.pill) != nil }, "both pills have their picture and video")
 
     // A one-at-a-time paste that stopped halfway
     let g = Shelf(dir: dir.appendingPathComponent("four"))
@@ -355,7 +357,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
         let v = NSHostingView(rootView: PopupView(c: c, flip: Flipper(c.shots.map(\.path), at: c.shots.isEmpty ? nil : c.shots[c.start].path), close: {}, act: {}, open: { _ in }, toggle: { _ in }, drag: { _, _ in }))
         draw(v, v.fittingSize, name)
     }
-    for (p, n) in [(WelcomeModel.Page.ask, "ask"), (.done, "done")] {
+    for (p, n) in [(WelcomeModel.Page.choose, "choose"), (.done, "done")] {
         d.welcome.model.page = p
         draw(NSHostingView(rootView: d.welcome.view()), WelcomeView.size, "welcome-\(n).png")
     }

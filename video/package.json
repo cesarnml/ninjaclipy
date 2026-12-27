@@ -1,0 +1,21 @@
+{
+  "name": "ninjaclipy-video",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio",
+    "check": "tsc --noEmit",
+    "render": "./render.sh"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.551",
+    "@remotion/fonts": "^4.0.551",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.551"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,8 +1,8 @@
 # NinjaClipy without permissions
 
-Status: Cesar said go on 2026-12-27. The mode itself comes first. The welcome screen and its videos follow once he has picked the ninja.
+Status: Cesar said go on 2026-12-27. The mode, the welcome screen and its videos are built.
 
-Don't release, or change the README or the site, until the welcome screen is in: both describe the released version, and the site goes live on every push.
+The README and the site describe the released version, and the site goes live on every push, so change them together with the release.
 
 ## Why
 NinjaClipy does nothing after installing until macOS's Accessibility permission is granted. macOS doesn't require that: the app keeps itself asleep (`awake` in `Sources/App.swift`). Most of what it does needs no permission, so it should work right after installing, with the permission as an upgrade.
@@ -43,17 +43,18 @@ Granting the permission only takes away the drag.
 ## The welcome screen
 NinjaClipy holds out two pills. It's a nod to The Matrix: he wears small round shades, on this screen only. No Matrix characters, footage or quotes.
 
-| | Left, blue | Right, red |
+| | Left, red | Right, blue |
 |---|---|---|
-| Name | Drag & Drop | Paste |
-| Status | a green check, "Ready to use" | "Takes about a minute to set up" |
-| What you get | Press Option + Command + V, then drag your screenshots in. | Press Option + Command + V and NinjaClipy pastes your screenshots for you. In Claude, Codex and Antigravity, it skips the ones already in your message. |
-| Button | Start Using Drag & Drop | Set Up Paste |
+| Name | Paste | Drag & Drop |
+| Status | "Takes about a minute to set up" | a green check, "Ready to use" |
+| What you get | Press Option + Command + V and NinjaClipy pastes your screenshots for you. In Claude, Codex and Antigravity, it skips the ones already in your message. | Copy screenshots with Control + Shift + Command + 4 (or whatever the Mac uses). Press Option + Command + V, then drag them in. |
+| Button | Set Up Paste | Start Using Drag & Drop |
 
-- **Left and right are as you look at the screen.** Red is on the right because it's the right thing to do (Cesar).
+- **Red is in his right hand, blue in his left,** so red is on the left as you look at the screen. Cesar first wanted it the other way round, then checked the film.
+- **The ninja** is the one with his eyes hidden, one eyebrow up, and a glint of each pill in his glasses (Cesar's pick of three).
 - **Blue is where you already are,** just by reaching this screen. Red takes effort and is worth it. The design should make that clear without spelling it out: blue looks finished, red glows a little more.
 - **Closing the window, or giving up on the permission, leaves you on blue** with a working app.
-- **Each side has a short Remotion video** of how it's used: silent, built into the app, playing only while the window is open, and a still picture with Reduce Motion on.
+- **Each side has a short Remotion video** of how it's used (`video/`): silent, built into the app, and playing only while the window is in front. They take turns, or the one you point at plays. With Reduce Motion on they're still pictures.
 - **The words "red pill" don't appear.** Online they carry other baggage. The picture says it.
 - **No jokes past this screen.** Whoever picks red is about to face macOS's warnings, so the guide stays plain.
 - The "You did it!" page stays, at the end of the red side.
@@ -72,8 +73,12 @@ Watching the clipboard, the shelf, NinjaClipy Zoom, drawing, the shortcuts and t
 - `showToDrag`: the paste shortcut, the menu ("Show 3 Shots to Drag") and the launchers' paste command open the popup wherever pasting isn't allowed. The clipboard isn't touched. A new copy joins the popup, a drag empties the bundle, and opening the shelf closes the popup.
 - `Popup.staying`: up until it's dragged from or closed.
 - Settings are always there, with Set Up Paste in the shortcuts card.
-- The first-launch window is a stand-in, in the words above.
+- The welcome screen (`Choice.swift`). Its videos are made by `video/render.sh`, which needs `pnpm install` in `video/` first. The app's build only copies the results from `assets/`.
+
+## Try it
+Quit NinjaClipy first, or both copies answer the shortcut. This one behaves as if it had no permission:
+`echo none > build/permission && open -n --env NINJACLIPY_PERMISSION="$PWD/build/permission" build/NinjaClipy.app --args -onboarded NO -wasAllowed NO`
 
 ## Still to do
-- The welcome screen with the pills, and its two videos.
+- Dragging from the new popup into Claude, Codex and Antigravity, by hand.
 - The README, the site and its docs, together with the release.
