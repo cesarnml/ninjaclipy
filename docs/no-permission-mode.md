@@ -19,6 +19,9 @@ Granting the permission only takes away the drag.
 1. **Dragging is the one supported way without the permission.** It works the same in Claude, Codex and Antigravity.
 2. **No Command + V path, and no hint about one.** It would work in Claude and Codex but not in Antigravity, and he wants a single way of doing it, not one that splits by app.
 3. **The shortcut stays Option + Command + V.** Without the permission it shows the bundle, ready to drag.
+4. **Allowed in some apps only (macOS 27.3 and later):** in an app that isn't allowed, show the popup to drag from, not an error.
+5. **Pressing it again after a drag** shows the same shots again, with a line saying you already pasted them. No second press needed: you still have to drag, and Esc or the ✕ closes it. The likely reason is that they went into the wrong agent.
+6. **No setup.** With no permission to ask for, there's nothing to set up.
 
 ### Turned down
 - **Option + Command + V, then Command + V.** An "assembly line" of shortcuts for one action. This was the old two-step paste, removed in 0.9.1.
@@ -31,7 +34,8 @@ Granting the permission only takes away the drag.
 ## Follows from that (Claude's proposals; Cesar hasn't objected)
 - **Leave the clipboard alone.** Command + V keeps pasting whatever was copied last, as the README promises.
 - **The popup stays open** until the bundle is dragged or the popup is closed. Today it hides after a few seconds, unless the pointer is on it or its keys are held.
-- **Setup offers the permission as an upgrade** to one-press pasting. It's no longer the way in.
+- **One welcome screen replaces setup:** copy screenshots, press Option + Command + V, drag them in, plus Open at login. NinjaClipy lives in the menu bar, so without it a first launch would look like nothing happened.
+- **The permission is offered in Settings,** with one quiet line on the welcome screen, and never by interrupting later. The guide beside System Settings (`Guide.swift`) stays, for people who choose it.
 
 ## What the permission is still for
 1. Pressing Command + V, or choosing Paste from the menu when only some apps are allowed (`postCmdV`, `pressPasteMenu`).
@@ -46,9 +50,5 @@ Watching the clipboard, the shelf, NinjaClipy Zoom, drawing, the shortcuts and t
 - `pasteBatch`: without the permission, show the bundle in the popup and stop there. Don't touch the clipboard.
 - `Popup`: a way to stay open until dragged or closed.
 - The same choice for the menu's Paste item and the `ninjaclipy://paste` link.
+- `showNotHere` ("doesn't have permission to paste in …") gives way to the popup.
 - Words: the welcome window, the menu's Finish Setup, the dimmed icon, the "lost its permission" popup, the README and the site's docs all say or imply that nothing works without it. Read `~/code/voice/voice.md` first.
-
-## Still open
-- **Allowed in some apps only (macOS 27.3 and later):** in an app that isn't allowed, show the popup to drag from instead of "doesn't have permission to paste in …"? Claude suggests yes.
-- **Pressing it again after a drag:** show the same shots again without the "You already pasted these" question? Claude suggests yes, since dragging is deliberate.
-- **When to offer the upgrade:** on the last setup page, in Settings, or after the first few drags.
