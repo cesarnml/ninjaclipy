@@ -43,13 +43,16 @@ Granting the permission only takes away the drag.
 ## The welcome screen
 NinjaClipy holds out two pills. It's a nod to The Matrix: he wears small round shades, on this screen only. No Matrix characters, footage or quotes.
 
+The heading is the whole decision: "What do you want ⌥⌘V to do?", with the shortcut as keycaps.
+
 | | Left, red | Right, blue |
 |---|---|---|
-| Name | Paste | Drag & Drop |
-| Status | "Takes about a minute to set up" | a green check, "Ready to use" |
-| What you get | Press Option + Command + V and NinjaClipy pastes your screenshots for you. In Claude, Codex and Antigravity, it skips the ones already in your message. | Copy screenshots with Control + Shift + Command + 4 (or whatever the Mac uses). Press Option + Command + V, then drag them in. |
+| Name | NinjaClipy Paste | NinjaClipy Drag & Drop |
+| Status | "1-minute setup" | a green check, "Ready to use" |
+| What you get | Pastes your screenshots for you. | Shows your screenshots, ready to drag. |
 | Button | Set Up Paste | Start Using Drag & Drop |
 
+- **Nothing else is explained here** (Cesar): no list of agents, which the website has, and no copying shortcuts. Those come on the last page, which both sides reach: blue right away, red after the setup. It shows which shortcuts work with NinjaClipy and which don't.
 - **Red is in his right hand, blue in his left,** so red is on the left as you look at the screen. Cesar first wanted it the other way round, then checked the film.
 - **The ninja** is the one with his eyes hidden, one eyebrow up, and a glint of each pill in his glasses (Cesar's pick of three).
 - **Blue is where you already are,** just by reaching this screen. Red takes effort and is worth it. The design should make that clear without spelling it out: blue looks finished, red glows a little more.

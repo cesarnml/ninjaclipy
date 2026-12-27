@@ -294,7 +294,7 @@ It asks for macOS's Accessibility permission. In plain words: what does it do wi
 """
 
 final class WelcomeModel: ObservableObject {
-    enum Page { case choose, done }
+    enum Page { case choose, done, drag }   // `drag`: chose to drag, and sees the shortcuts
     @Published var page = Page.choose
     @Published var active = true   // the window is in front
     @Published var tick = 0
@@ -307,14 +307,14 @@ struct WelcomeView: View {
     let done: (_ login: Bool) -> Void
     @State var login: Bool
     var asked = false
-    static let size = NSSize(width: 800, height: 720)
+    static let size = NSSize(width: 800, height: 690)
 
     var body: some View {
         let _ = model.tick
         VStack(spacing: 0) {
             switch model.page {
-            case .choose: ChoiceView(login: $login, active: model.active, pick: { $0 == .paste ? allow() : done(login) }, asked: asked)
-            case .done:
+            case .choose: ChoiceView(login: $login, active: model.active, pick: { if $0 == .paste { allow() } else { model.page = .drag } }, asked: asked)
+            case .done, .drag:
                 ZStack(alignment: .bottom) {
                     Look.header
                     if let n = NSImage(named: "NinjaThumbs") { Image(nsImage: n).resizable().scaledToFit().frame(height: 216).accessibilityHidden(true) }
@@ -326,7 +326,7 @@ struct WelcomeView: View {
             }
         }
         .frame(width: Self.size.width, height: Self.size.height).background(Look.ground)
-        .overlay { if model.page == .done { Confetti() } }
+        .overlay { if model.page != .choose { Confetti() } }
         .ignoresSafeArea()
     }
 
@@ -354,15 +354,16 @@ struct WelcomeView: View {
 
     @ViewBuilder private var finished: some View {
         let mac = MacKeys.current(), saving = MacKeys.saving()
-        title("You did it!")
-        words("NinjaClipy is all set up.")
+        let paste = model.page == .done
+        title(paste ? "You did it!" : "NinjaClipy is ready")
+        words(paste ? "NinjaClipy is all set up." : "Copy a few screenshots, then drag them all in at once.")
         VStack(spacing: 12) {
             if let k = mac.screen { line("Copy the whole screen", k, keyGreen) }
             if let k = mac.selection { line("Copy part of the screen", k, keyGreen) }
             if mac.screen == nil, mac.selection == nil {
                 HStack { Text("Copying screenshots is switched off"); Spacer(); Button("Turn It On") { MacKeys.openSettings() } }
             }
-            line("Paste with NinjaClipy", Prefs.pasteKey.text, nil)
+            line(paste ? "Paste with NinjaClipy" : "Drag with NinjaClipy", Prefs.pasteKey.text, nil)
             if saving.screen != nil || saving.selection != nil { notSupported(screen: saving.screen, selection: saving.selection) }
         }
         .font(.system(size: 14, weight: .medium)).padding(.top, 10)
@@ -479,7 +480,7 @@ final class Welcome: NSObject, NSWindowDelegate {
 
     private func advance() {
         if model.page == .choose, PastePermission.ready { model.page = .done }
-        if model.page != .choose, !PastePermission.ready { model.page = .choose }
+        if model.page == .done, !PastePermission.ready { model.page = .choose }
         model.tick += 1
     }
 

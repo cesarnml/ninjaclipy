@@ -12,21 +12,9 @@ enum Side: CaseIterable {
     var color: Color { self == .paste ? Color(red: 0.8, green: 0.14, blue: 0.11) : Color(red: 0.11, green: 0.37, blue: 0.82) }
     /// The middle of the pill in the picture, from its top left corner.
     var at: UnitPoint { UnitPoint(x: self == .paste ? 0.22 : 0.784, y: 0.729) }
-    var name: String { self == .paste ? "Paste" : "Drag & Drop" }
+    var name: String { self == .paste ? "NinjaClipy Paste" : "NinjaClipy Drag & Drop" }
     var button: String { self == .paste ? "Set Up Paste" : "Start Using Drag & Drop" }
-    /// `copy`: the Mac's own shortcut, which whoever sets up Paste is shown at the end.
-    func words(_ keys: String, copy: String?) -> String {
-        self == .paste
-            ? "Press \(keys) and NinjaClipy pastes your screenshots for you. In Claude, Codex and Antigravity, it skips the ones already in your message."
-            : copy.map { "Copy screenshots with \($0). Press \(keys), then drag them in." } ?? "Press \(keys), then drag your screenshots in."
-    }
-}
-
-/// Pure: ⌥⌘V as "Option + Command + V".
-func spelled(_ keys: String) -> String {
-    let names: [Character: String] = ["⌃": "Control", "⌥": "Option", "⇧": "Shift", "⌘": "Command"]
-    let mods = keys.prefix { names[$0] != nil }
-    return (mods.compactMap { names[$0] } + [String(keys.dropFirst(mods.count))]).joined(separator: " + ")
+    var words: String { self == .paste ? "Pastes your screenshots for you." : "Shows your screenshots, ready to drag." }
 }
 
 /// Drag and drop is on already, just by getting here. Paste takes some setting up.
@@ -40,15 +28,20 @@ struct ChoiceView: View {
     static let header: CGFloat = 240
     private static let picture: CGFloat = 278
     private let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    private let mac = MacKeys.current()
     /// The one you point at, or each in turn.
     private var playing: Side? { active && !calm ? over ?? turn : nil }
 
     var body: some View {
         VStack(spacing: 0) {
             ninja.frame(maxWidth: .infinity).frame(height: Self.header, alignment: .top).background(Look.header).clipped()
-            Text("Choose how to use NinjaClipy").font(.system(size: 25, weight: .heavy, design: .rounded)).accessibilityAddTraits(.isHeader).padding(.top, 18)
-            HStack(alignment: .top, spacing: 32) { ForEach(Side.allCases, id: \.self, content: column) }.padding(.top, 14)
+            HStack(spacing: 11) {
+                Text("What do you want")
+                KeyCaps(keys: Prefs.pasteKey.text).scaleEffect(1.35).padding(.horizontal, 14)
+                Text("to do?")
+            }
+            .font(.system(size: 25, weight: .heavy, design: .rounded)).fixedSize().padding(.top, 20)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            HStack(alignment: .top, spacing: 32) { ForEach(Side.allCases, id: \.self, content: column) }.padding(.top, 18)
             Spacer(minLength: 0)
             footer
         }
@@ -90,10 +83,9 @@ struct ChoiceView: View {
                 Text(s.name).font(.system(size: 18, weight: .heavy, design: .rounded))
                 Spacer()
                 if s == .drag { Image(systemName: "checkmark.circle.fill").foregroundStyle(keyGreen) }
-                Text(s == .drag ? "Ready to use" : "Takes about a minute to set up").font(.system(size: 12, weight: .medium)).foregroundStyle(s == .drag ? keyGreen : .secondary)
+                Text(s == .drag ? "Ready to use" : "1-minute setup").font(.system(size: 12, weight: .medium)).foregroundStyle(s == .drag ? keyGreen : .secondary)
             }
-            Text(s.words(spelled(Prefs.pasteKey.text), copy: (mac.selection ?? mac.screen).map(spelled))).font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)
+            Text(s.words).font(.system(size: 14)).foregroundStyle(.secondary).padding(.bottom, 4)
             Button { pick(s) } label: {
                 Text(s.button).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 38)
                     .background {
