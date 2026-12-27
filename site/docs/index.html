@@ -34,20 +34,29 @@
   </header>
 </div>
 <main class="docs"><div class="wrap">
-<nav class="toc" aria-label="On this page"><a href="#start">Get started</a><a href="#copy">Copy screenshots</a><a href="#paste">Paste them all</a><a href="#popup">NinjaClipy Popup</a><a href="#shelf">NinjaClipy Shelf</a><a href="#zoom">NinjaClipy Zoom</a><a href="#settings">NinjaClipy Settings</a><a href="#raycast">Raycast and other launchers</a><a href="#privacy">Permission and privacy</a><a href="#help">If something’s off</a></nav>
+<nav class="toc" aria-label="On this page"><a href="#start">Get started</a><a href="#setup">Set up NinjaClipy Paste</a><a href="#copy">Copy screenshots</a><a href="#paste">Paste them all</a><a href="#popup">NinjaClipy Popup</a><a href="#shelf">NinjaClipy Shelf</a><a href="#zoom">NinjaClipy Zoom</a><a href="#settings">NinjaClipy Settings</a><a href="#raycast">Raycast and other launchers</a><a href="#privacy">Permission and privacy</a><a href="#help">If something’s off</a></nav>
 <article>
 <section id="start">
 <h2>Get started</h2>
 <ol>
 <li><a href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download NinjaClipy</a>, open it, and drag the ninja to Applications.</li>
-<li>Open it. He asks for one permission, and shows you every button on the way.</li>
+<li>Open it, and choose what <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd> does.</li>
 </ol>
-<p>Until you allow it, no screenshots are kept and the shortcuts are off.</p>
-<ol class="steps docsteps"><li><img src="/setup/ask.webp" width="920" height="1180" alt="NinjaClipy asking for your permission to paste" loading="lazy"><h3>He asks once</h3><p>Open NinjaClipy and click Show Me How.</p></li><li><img src="/setup/plus.webp" width="576" height="392" alt="The plus button under the list, with NinjaClipy in its menu" loading="lazy"><h3>Click +, then add NinjaClipy</h3><p>He stands beside System Settings and shows you each button.</p></li><li><img src="/setup/thisOne.webp" width="576" height="392" alt="Override System Protections with a green check, Choose Apps with a red X" loading="lazy"><h3>Click Override System Protections</h3><p>Don’t click the blue button.</p></li><li><img src="/setup/locks.webp" width="576" height="392" alt="Five OK buttons marked 1, and the Allow button marked 2" loading="lazy"><h3>Click OK five times, then Allow</h3><p>The locks turn red, and that’s normal.</p></li><li><img src="/setup/allow.webp" width="576" height="392" alt="macOS asking for a fingerprint or password" loading="lazy"><h3>Use Touch ID or your password</h3><p>Last step. This lets NinjaClipy paste for you.</p></li><li><img src="/setup/done.webp" width="920" height="1180" alt="The ninja with two thumbs up and confetti, over the shortcuts to copy the screen and paste" loading="lazy"><h3>You did it!</h3><p>NinjaClipy is all set up.</p></li></ol>
-<p class="fine">Before macOS 27.3 it’s a single switch.</p>
-<p>Clicked the blue Choose Apps button? He’ll notice and show you the way back. If you’d rather allow only certain apps, that works too: he pastes in those and nowhere else.</p>
+<div class="fig"><img src="/setup/choose.webp" width="1600" height="1380" alt="What do you want Option Command V to do? NinjaClipy Paste, 1-minute setup, or NinjaClipy Drag &amp; Drop, ready to use"></div>
+<ul>
+<li><strong>NinjaClipy Drag &amp; Drop</strong> shows your screenshots, ready to drag. It needs no permission.</li>
+<li><strong>NinjaClipy Paste</strong> pastes your screenshots for you, and leaves out the ones already in your message. You can still drag them too.</li>
+</ul>
+<p>Started with Drag &amp; Drop? Click Set Up Paste in Settings whenever you like.</p>
 <p>Prefer Homebrew?</p>
 <pre><code>brew install --cask cesarnml/ninjaclipy/ninjaclipy</code></pre>
+</section>
+<section id="setup">
+<h2>Set up NinjaClipy Paste</h2>
+<p>To paste for you, NinjaClipy needs one permission. The ninja shows you every button on the way.</p>
+<ol class="steps docsteps"><li><img src="/setup/plus.webp" width="576" height="392" alt="The plus button under the list, with NinjaClipy in its menu" loading="lazy"><h3>Click +, then add NinjaClipy</h3><p>He stands beside System Settings and shows you each button.</p></li><li><img src="/setup/thisOne.webp" width="576" height="392" alt="Override System Protections with a green check, Choose Apps with a red X" loading="lazy"><h3>Click Override System Protections</h3><p>Don’t click the blue button.</p></li><li><img src="/setup/locks.webp" width="576" height="392" alt="Five OK buttons marked 1, and the Allow button marked 2" loading="lazy"><h3>Click OK five times, then Allow</h3><p>The locks turn red, and that’s normal.</p></li><li><img src="/setup/allow.webp" width="576" height="392" alt="macOS asking for a fingerprint or password" loading="lazy"><h3>Use Touch ID or your password</h3><p>Last step. This lets NinjaClipy paste for you.</p></li><li><img src="/setup/done.webp" width="1600" height="1380" alt="The ninja with two thumbs up and confetti, over the shortcuts to copy the screen and paste" loading="lazy"><h3>You did it!</h3><p>NinjaClipy is all set up.</p></li></ol>
+<p class="fine">Before macOS 27.3 it’s a single switch.</p>
+<p>Clicked the blue Choose Apps button? He’ll notice and show you the way back. If you’d rather allow only certain apps, that works too: he pastes in those, and shows your screenshots ready to drag everywhere else.</p>
 </section>
 <section id="copy">
 <h2>Copy screenshots</h2>
@@ -61,6 +70,9 @@
 </section>
 <section id="paste">
 <h2>Paste them all</h2>
+<h3>With NinjaClipy Drag &amp; Drop</h3>
+<p>Press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd>, and the NinjaClipy Popup shows the whole bundle. Drag the picture into your chat and they all go in. Need them again? Press the keys once more.</p>
+<h3>With NinjaClipy Paste</h3>
 <p>Click into your chat and press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd>. The whole bundle goes in, oldest first, and whatever you had on your clipboard goes back afterwards. Your bundle is empty again, ready for the next screenshots. <kbd>⌘</kbd><kbd>V</kbd> is never changed.</p>
 <h3>Press again without doubles</h3>
 <p>When you press the keys, NinjaClipy looks at which screenshots are already attached to your message:</p>
@@ -158,7 +170,7 @@
 </section>
 <section id="privacy">
 <h2>Permission and privacy</h2>
-<p>macOS describes the permission as letting an app control your Mac. NinjaClipy uses it for this and nothing else:</p>
+<p>macOS describes the permission as letting an app control your Mac. NinjaClipy Drag &amp; Drop works without it. NinjaClipy Paste uses it for this and nothing else:</p>
 <ul>
 <li>To press Paste, right after you press the keys.</li>
 <li>To find the text box you’re in, and read the names of the pictures already attached there. The names are never saved or sent.</li>
@@ -167,13 +179,15 @@
 <p>It doesn’t record your screen, your sound or what you type, and never will. Your screenshots stay in NinjaClipy’s folder on your Mac until you paste them. The app goes online once a day to look for an update, and you can turn that off. <a href="https://github.com/cesarnml/ninjaclipy">The code is open</a> if you’d like to check.</p>
 <p>NinjaClipy is safe. Your agent can check the code for you. <button class="ask" type="button" data-q="Read the source code of NinjaClipy, a Mac app: https://github.com/cesarnml/ninjaclipy
 It asks for macOS's Accessibility permission. In plain words: what does it do with that, what does it save, what does it send anywhere, and is there anything I should worry about?">Copy safety review prompt</button></p>
-<p>If NinjaClipy loses its permission, it tells you once and can’t paste until you allow it again. Your shelf stays open to you.</p></section>
+<p>If NinjaClipy loses its permission, it tells you once. Until you allow it again, <kbd>⌥</kbd><kbd>⌘</kbd><kbd>V</kbd> shows your screenshots ready to drag.</p></section>
 <section id="help">
 <h2>If something’s off</h2>
 <h3>Nothing shows up when I take a screenshot</h3>
 <p>You may be saving screenshots, which isn’t supported. Copy them instead: the copying shortcuts usually have <kbd>⌃</kbd> in them. Settings shows yours.</p>
+<h3>My screenshots show up, but they don’t paste</h3>
+<p>NinjaClipy doesn’t have permission to paste in that app. Open Settings and click Set Up Paste, or Allow All Apps if you allowed only some.</p>
 <h3>The paste shortcut does nothing</h3>
-<p>Look at the ninja in your menu bar. If he’s dimmed, NinjaClipy doesn’t have permission to paste: click him and choose Finish Setup or Fix Permission. If the menu says another app has your shortcut, choose a different one in Settings.</p>
+<p>Click the ninja in your menu bar. If the menu says another app has your shortcut, choose a different one in Settings.</p>
 <h3>Something else</h3>
 <p><a href="https://github.com/cesarnml/ninjaclipy/issues">Tell me about it.</a> To remove NinjaClipy, quit it from the menu bar and drag it to the Trash.</p>
 </section>

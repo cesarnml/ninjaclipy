@@ -31,11 +31,11 @@ Hold **Option + Command** to see what you're about to paste, then click it to op
 brew install --cask cesarnml/ninjaclipy/ninjaclipy
 ```
 
-Setup takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/docs#start).
+You can drag your screenshots in right away. Setting up NinjaClipy to paste them for you takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/docs#setup).
 
 ## NinjaClipy is safe
 
-To paste for you, it needs a permission macOS describes as controlling your whole Mac, and it says so in red. It says that about every app that can press a key for you. NinjaClipy keeps your data private. Always.
+Dragging needs no permission. To paste for you, NinjaClipy needs one that macOS describes as controlling your whole Mac, and it says so in red. It says that about every app that can press a key for you. NinjaClipy keeps your data private. Always.
 
 Ask your agent to check:
 

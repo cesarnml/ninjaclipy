@@ -2,7 +2,7 @@
 
 Status: Cesar said go on 2026-12-27. The mode, the welcome screen and its videos are built.
 
-The README and the site describe the released version, and the site goes live on every push, so change them together with the release.
+The README and the site describe the released version, and the site goes live on every push, so change them together with a release.
 
 ## Why
 NinjaClipy does nothing after installing until macOS's Accessibility permission is granted. macOS doesn't require that: the app keeps itself asleep (`awake` in `Sources/App.swift`). Most of what it does needs no permission, so it should work right after installing, with the permission as an upgrade.
@@ -82,7 +82,13 @@ Watching the clipboard, the shelf, NinjaClipy Zoom, drawing, the shortcuts and t
 Quit NinjaClipy first, or both copies answer the shortcut. This one behaves as if it had no permission:
 `echo none > build/permission && open -n --env NINJACLIPY_PERMISSION="$PWD/build/permission" build/NinjaClipy.app --args -onboarded NO -wasAllowed NO`
 
+## Released
+1.3.0, on 2026-12-27. Cesar installed it fresh, dragged into Claude Code, Codex and Antigravity, then set up Paste: all of it worked. The docs and the README cover both ways.
+
 ## Still to do
-- Dragging from the new popup into Claude, Codex and Antigravity, by hand.
-- The README, the site and its docs, together with the release.
-  - The landing page shows that Drag & Drop is part of Paste, not a different product: Paste does everything Drag & Drop does, and adds to it (Cesar). It's true in the app: with Paste set up, you can still drag from the popup.
+- **The landing page doesn't mention the choice yet.** Cesar wants to work out its design and words himself, in a session of its own, so don't change it before that. To settle:
+  - Whether the pills appear on the page at all, or stay a surprise in the app.
+  - How to show that Drag & Drop is part of Paste, not a different product: Paste does everything Drag & Drop does, and adds to it (Cesar).
+  - "Setup takes about a minute" under the download button: only Paste needs it now.
+- Going straight to the setup steps from Set Up Paste in Settings, instead of asking the question again: suggested, not decided.
+- The permission for chosen apps only: right in the end, not now.
