@@ -49,11 +49,6 @@ enum Prefs {
         get { d.bool(forKey: "onboarded") }
         set { d.set(newValue, forKey: "onboarded") }
     }
-    /// The setup window has been closed since it came to be about the permission alone.
-    static var setupSeen: Bool {
-        get { d.bool(forKey: "setupSeen") }
-        set { d.set(newValue, forKey: "setupSeen") }
-    }
     /// Apps macOS let it into one by one.
     static var letIn: Set<String> {
         get { Set(d.stringArray(forKey: "letIn") ?? []) }
@@ -63,11 +58,6 @@ enum Prefs {
     static var wasAllowed: Bool {
         get { d.bool(forKey: "wasAllowed") }
         set { d.set(newValue, forKey: "wasAllowed") }
-    }
-    /// Setup has been finished once. Settings are there from then on, even if the permission goes away.
-    static var setupDone: Bool {
-        get { d.bool(forKey: "setupDone") }
-        set { d.set(newValue, forKey: "setupDone") }
     }
     static var pasteKey: KeyCombo {
         get { d.data(forKey: "pasteKey").flatMap { try? JSONDecoder().decode(KeyCombo.self, from: $0) } ?? .paste }

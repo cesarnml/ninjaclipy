@@ -2,7 +2,7 @@
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
-**Next up:** the app working without any permission. The design, the decisions and why are in `docs/no-permission-mode.md`; not built yet.
+**Next up:** the app working without any permission. The design, the decisions, why, and what's built so far are in `docs/no-permission-mode.md`.
 
 ## Names
 The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "the large view" in older notes), NinjaClipy Shelf and NinjaClipy Settings. Use the full name in headings and the first time one comes up; after that "the popup" or "the shelf" is fine. Never "Zoom" on its own to users: that's a video call.

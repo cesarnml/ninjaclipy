@@ -34,6 +34,7 @@ struct PopupContent {
     var prunable = false        // shots can be left out of the paste
     var title = ""              // only without shots, like `detail`, `after` and `action`
     var detail: String?
+    var note: String?           // one line under the shots
     var keys: String?           // drawn as keycaps
     var after: String?
     var action: String?         // a button
@@ -41,9 +42,11 @@ struct PopupContent {
 
     /// The shortcut was pressed with nothing new since the last paste.
     static func again(_ n: Int, keys: String) -> PopupContent {
-        PopupContent(title: n == 1 ? "You already pasted this shot" : "You already pasted these \(n) shots",
+        PopupContent(title: alreadyPasted(n),
                      keys: keys, after: "once more to paste \(n == 1 ? "it" : "them") again", shake: true)
     }
+    static func alreadyPasted(_ n: Int) -> String { n == 1 ? "You already pasted this shot" : "You already pasted these \(n) shots" }
+    static func dragHint(_ n: Int) -> String { n == 1 ? "Drag this shot into your chat" : "Drag these \(n) shots into your chat" }
 }
 
 /// A small panel by whatever you're doing. It never takes focus from the app you're typing in,
@@ -53,13 +56,17 @@ final class Popup {
     private var hideWork: DispatchWorkItem?
     private var generation = 0  // a fade-out from an older popup must not hide a newer one
     private var dragging = false
+    private var shots: [URL] = []
+    /// Up until it's dragged from or closed.
+    private(set) var staying = false
     /// The keys that show the bundle are still down.
     var held = false
     /// Esc and the arrows belong to the popup while your pointer is on it, and to the app you're in the rest of the time.
     var wantsKeys: ((_ esc: Bool, _ arrows: Bool) -> Void)?
     private var flip: Flipper?
 
-    func show(_ c: PopupContent, at spot: Spot, seconds: Double, action: (() -> Void)? = nil,
+    /// `seconds`: nil to stay until it's dragged from or closed.
+    func show(_ c: PopupContent, at spot: Spot, seconds: Double?, action: (() -> Void)? = nil,
               onOpen: ((URL) -> Void)? = nil, onToggle: ((URL) -> Void)? = nil, onDragged: (() -> Void)? = nil) {
         hideWork?.cancel()
         wantsKeys?(false, false)
@@ -86,10 +93,14 @@ final class Popup {
         panel = p
         generation += 1
         dragging = false
+        staying = seconds == nil
+        shots = c.shots
         p.ignoresMouseEvents = false
         place(host, size, at: frame(size, spot), in: p)
-        scheduleHide(after: seconds)
+        if let seconds { scheduleHide(after: seconds) }
     }
+
+    func shows(gone: (URL) -> Bool) -> Bool { shots.contains(where: gone) }
 
     /// One popup moving, not two flickering: it glides over from where the last one was while the contents cross over.
     /// Quick enough never to wait for.
@@ -190,6 +201,7 @@ final class Popup {
     func hideNow() {
         hideWork?.cancel()
         wantsKeys?(false, false)
+        staying = false
         generation += 1
         panel?.orderOut(nil)
     }
@@ -353,7 +365,10 @@ struct PopupView: View {
     }
 
     private var card: some View {
-        Group { if c.shots.isEmpty { words.padding(12).padding(.top, 2) } else { picture.padding([.horizontal, .bottom], 8).padding(.top, 14) } }
+        Group { if c.shots.isEmpty { words.padding(12).padding(.top, 2) } else { VStack(spacing: 6) {
+                picture
+                if let n = c.note { Text(n).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8) }
+            }.padding([.horizontal, .bottom], 8).padding(.top, 14) } }
             .frame(width: width)
             .background(RoundedRectangle(cornerRadius: 14).fill(Look.card))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(ninjaRed, lineWidth: 2))

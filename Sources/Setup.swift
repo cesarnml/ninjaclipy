@@ -299,7 +299,8 @@ final class WelcomeModel: ObservableObject {
     @Published var tick = 0
 }
 
-/// Ask for the permission, then say well done. Always the same size, so nothing jumps.
+/// A stand-in until the welcome screen with the two pills (`docs/no-permission-mode.md`): drag and drop, or set up pasting.
+/// Then well done. Always the same size, so nothing jumps.
 struct WelcomeView: View {
     @ObservedObject var model: WelcomeModel
     let allow: () -> Void
@@ -337,8 +338,12 @@ struct WelcomeView: View {
     }
 
     @ViewBuilder private var ask: some View {
-        title("NinjaClipy needs your permission to paste")
-        BigKey(title: "Show Me How", act: allow).padding(.top, 14)
+        title("NinjaClipy is ready to use")
+        words("Press \(Prefs.pasteKey.text), then drag your screenshots in.")
+        BigKey(title: "Start Using Drag & Drop") { done(login) }.padding(.top, 6)
+        words("Or have NinjaClipy paste them for you. It needs a permission, and takes about a minute to set up.").padding(.top, 14)
+        Button("Set Up Paste", action: allow).controlSize(.large)
+        Toggle("Open at login", isOn: $login).tint(Look.coral)
         Spacer(minLength: 0)
         VStack(spacing: 8) {
             Text(asked ? "Prompt copied.\nPaste it to your agent to have NinjaClipy's code reviewed." : "NinjaClipy is safe. Your agent can check the code for you.")
@@ -349,7 +354,6 @@ struct WelcomeView: View {
                 asked = true
             }
         }
-        quiet("Not now") { done(false) }
     }
 
     private func line(_ what: String, _ keys: String, _ tint: Color?) -> some View {
@@ -474,7 +478,7 @@ struct CopyKey: View {
     }
 }
 
-/// Shown on first launch, and from the menu until pasting is allowed.
+/// Shown on first launch, and from Settings to set up pasting.
 final class Welcome: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var timer: Timer?
@@ -485,8 +489,7 @@ final class Welcome: NSObject, NSWindowDelegate {
 
     func view() -> WelcomeView {
         WelcomeView(model: model, allow: { [weak self] in self?.app?.guide.start() }, done: { [weak self] login in
-            // "Not now" leaves this alone: there's nothing to open yet.
-            if PastePermission.ready, login != (SMAppService.mainApp.status == .enabled) { self?.app?.setLogin(login) }
+            if login != (SMAppService.mainApp.status == .enabled) { self?.app?.setLogin(login) }
             self?.window?.close()
         }, login: !Prefs.onboarded || SMAppService.mainApp.status == .enabled)
     }
@@ -529,6 +532,5 @@ final class Welcome: NSObject, NSWindowDelegate {
         Stage.closed(window, hide: app?.guide.running != true)
         window = nil  // built afresh next time, so the login box shows how things are
         Prefs.onboarded = true
-        Prefs.setupSeen = true
     }
 }

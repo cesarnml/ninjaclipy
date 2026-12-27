@@ -294,6 +294,34 @@ func selfTest() -> Int32 {
     halve(); ln.clear()
     check(!FileManager.default.fileExists(atPath: lean.path), "deleting takes the copy too")
 
+    // Without the permission: the paste shortcut shows the bundle to drag, and leaves the clipboard alone
+    _ = NSApplication.shared
+    let deny = dir.appendingPathComponent("permission")
+    try? Data("none".utf8).write(to: deny)
+    setenv("NINJACLIPY_PERMISSION", deny.path, 1)
+    check(!PastePermission.ready, "no permission")
+    let np = AppDelegate()
+    np.shelf = Shelf(dir: dir.appendingPathComponent("nine"))
+    np.statusItem = NSStatusBar.system.statusItem(withLength: 0)
+    let clip = NSPasteboard.general.changeCount
+    np.lastCount = clip
+    let here = NSRunningApplication.current
+    np.track(here)
+    np.shelf.add(img(1)); np.shelf.add(img(2))
+    func paste() -> String { let m = NSMenu(); np.fill(m); return m.items[0].title }
+    check(paste() == "Show 2 Shots to Drag", "the menu says what it does")
+    np.pasteBatch()  // the shortcut, in whatever app is in front
+    check(np.popup.staying && np.shelf.batch.count == 2, "the bundle stays up until it's dragged")
+    np.bundleDragged(); np.popup.hideNow()
+    check(!np.popup.staying && np.shelf.batch.isEmpty && np.shelf.next.again && paste() == "Show 2 Shots to Drag", "a drag empties the bundle")
+    np.showToDrag(here)
+    check(np.popup.staying && np.shelf.batch.isEmpty, "pressing again shows the same shots")
+    np.shelf.clear(); np.showCount()
+    check(!np.popup.staying, "deleting them closes it")
+    check(NSPasteboard.general.changeCount == clip, "the clipboard was never touched")
+    check(PopupContent.dragHint(1) == "Drag this shot into your chat" && PopupContent.alreadyPasted(2) == "You already pasted these 2 shots", "says what to do")
+    NSStatusBar.system.removeStatusItem(np.statusItem)
+
     // A one-at-a-time paste that stopped halfway
     let g = Shelf(dir: dir.appendingPathComponent("four"))
     for i in 1...3 { g.add(img(UInt8(i)), from: "com.example.a", now: day) }
@@ -358,16 +386,19 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
     }
     d.shelf = some
     d.statusItem = NSStatusBar.system.statusItem(withLength: 0)
-    for (awake, done, name) in [(true, true, "awake"), (false, false, "first time"), (false, true, "permission lost")] {
-        d.awake = awake
-        Prefs.d.setVolatileDomain(["setupDone": done], forName: UserDefaults.argumentDomain)
+    for (can, name) in [(true, "paste"), (false, "drag")] {
+        d.canPaste = can
         let m = NSMenu()
         d.fill(m)
         print(name + ": " + m.items.map { $0.isSeparatorItem ? "———" : $0.title }.joined(separator: " | "))
     }
     popup(.again(3, keys: "⌥⌘V"), "popup-again.png")
-    popup(PopupContent(title: "NinjaClipy doesn't have permission to paste in Notes", detail: "You've only allowed it in some apps.", action: "Fix Permission"), "popup-allow.png")
-    popup(PopupContent(title: "NinjaClipy lost its permission to paste", detail: "It can't paste until you allow it again. Your shelf is still here.", action: "Fix Permission"), "popup-lost.png")
+    for (s, n) in [("small", ""), ("large", "-large")] {
+        Prefs.d.setVolatileDomain(["popupSize": s], forName: UserDefaults.argumentDomain)
+        popup(PopupContent(shots: urls, prunable: true, note: PopupContent.dragHint(urls.count)), "popup-drag\(n).png")
+        popup(PopupContent(shots: urls, note: PopupContent.alreadyPasted(urls.count)), "popup-drag-again\(n).png")
+    }
+    popup(PopupContent(title: "NinjaClipy lost its permission to paste", detail: "You can still drag your screenshots in. To paste them again, fix the permission.", action: "Fix Permission"), "popup-lost.png")
     exit(0)
 }
 

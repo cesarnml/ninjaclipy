@@ -251,7 +251,7 @@ struct ShelfView: View {
             if n == 0 { if !shots.isEmpty { Text("Click the shots you want to paste").foregroundStyle(.secondary) } } else {
                 HStack(spacing: 6) { Image(systemName: "checkmark.circle.fill").foregroundStyle(Look.coral); Text("\(n) picked") }.font(.headline)
                 KeyCaps(keys: Prefs.pasteKey.text)
-                Text("pastes \(n == 1 ? "it" : "them") wherever you're typing").foregroundStyle(.secondary).lineLimit(1)
+                Text(PastePermission.ready ? "pastes \(n == 1 ? "it" : "them") wherever you're typing" : "shows \(n == 1 ? "it" : "them"), ready to drag").foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             if shelf.canUndrop {

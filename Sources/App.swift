@@ -59,8 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var hotKeys: [EventHotKeyRef?] = []
     var popupKeys: [UInt32: EventHotKeyRef] = [:]        // Esc and the arrows, while the pointer is on a popup
     var opened: [(url: URL, from: String?)] = []         // links that came in before we were ready
-    /// Without the permission it does nothing at all: no copies kept, no popups, no shortcuts.
-    var awake = false
+    /// macOS lets it press Paste. Without that everything else works, and the paste shortcut shows the bundle to drag.
+    var canPaste = false
     var polls = 0
     var halfCount = -1, halfPolls = 0   // a copy that was still being made when we looked
     var copied: String?              // the shot that's on the clipboard as it was copied
@@ -122,18 +122,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self, selector: #selector(frontAppChanged(_:)),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         if let front = NSWorkspace.shared.frontmostApplication { track(front) }
-        awake = PastePermission.ready
-        settleAwake()
+        canPaste = PastePermission.ready
+        settlePermission()
+        refreshHotKeys()
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in Stage.settle() }
-        if !Prefs.onboarded || (!awake && !Prefs.setupSeen) { welcome.show() }
+        if !Prefs.onboarded { welcome.show() }
         popup.wantsKeys = { [weak self] in self?.takeKeys(esc: $0, arrows: $1) }
         updates.onFound = { [weak self] v in
-            guard Prefs.popups, self?.awake == true else { return }  // the menu says so too
+            guard Prefs.popups else { return }  // the menu says so too
             self?.popup.show(PopupContent(title: "NinjaClipy \(v) is ready", detail: "Install it from the menu bar."), at: .pointer, seconds: 4)
         }
         updates.start()
         guide.onDone = { [weak self] in
-            self?.checkAwake()
+            self?.checkPermission()
             if self?.welcome.isOpen == true { self?.welcome.show(); return }
             self?.popup.show(PopupContent(title: "All set", keys: Prefs.pasteKey.text, after: "pastes your bundle"), at: .pointer, seconds: 5)
         }
@@ -143,33 +144,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ note: Notification) { shelf?.finishDrawings(); shelf?.forgetDropped() }
 
-    // MARK: Awake or not
+    // MARK: The permission to paste
 
-    func checkAwake() {
+    func checkPermission() {
         let now = PastePermission.ready
-        guard now != awake else { return }
-        awake = now
-        lastCount = NSPasteboard.general.changeCount  // what was copied while asleep isn't ours
-        settleAwake()
+        guard now != canPaste else { return }
+        canPaste = now
+        settlePermission()
     }
 
-    private func settleAwake() {
-        statusItem.button?.appearsDisabled = !awake
-        if !Prefs.setupDone, awake || Prefs.wasAllowed { Prefs.setupDone = true; NSApp.mainMenu = mainMenu(); main.model.objectWillChange.send() }  // now with Settings
-        refreshHotKeys()
-        showCount()
-        if awake { Prefs.wasAllowed = true; return }
-        // Taking it off the list to add it again is part of setup, not news.
-        guard Prefs.wasAllowed, !guide.running else { popup.hideNow(); return }
+    private func settlePermission() {
+        main.model.refresh()  // the shelf says what the shortcut does
+        if canPaste { Prefs.wasAllowed = true; return }
+        // Taking it off the list to add it again is part of allowing it, not news.
+        guard Prefs.wasAllowed, !guide.running else { return }
         Prefs.wasAllowed = false  // said once
-        popup.show(PopupContent(title: "NinjaClipy lost its permission to paste", detail: "It can't paste until you allow it again. Your shelf is still here.", action: "Fix Permission"),
+        popup.show(PopupContent(title: "NinjaClipy lost its permission to paste", detail: "You can still drag your screenshots in. To paste them again, fix the permission.", action: "Fix Permission"),
                    at: .pointer, seconds: 12, action: { [weak self] in self?.guide.start() })
     }
 
-    /// Allowed for some apps, and this isn't one of them.
-    func showNotHere(_ app: NSRunningApplication) {
-        popup.show(PopupContent(title: "NinjaClipy doesn't have permission to paste in \(app.localizedName ?? "this app")", detail: "You've only allowed it in some apps.", action: "Fix Permission", shake: true),
-                   at: .typing(app), seconds: 8, action: { [weak self] in self?.guide.start(for: app.bundleIdentifier) })
+    /// The bundle, to drag in by hand: for when macOS doesn't let us paste, here or anywhere. It stays until it's dragged or closed.
+    /// The clipboard is left alone, so ⌘V still pastes what was copied last.
+    func showToDrag(_ app: NSRunningApplication, start: Int = 0) {
+        let (shots, again) = shelf.next
+        repeatAsked = nil
+        show(shots, start: start, at: .typing(app), seconds: nil, note: again ? PopupContent.alreadyPasted(shots.count) : PopupContent.dragHint(shots.count),
+             // What was pasted already isn't in the bundle, so there's nothing to leave out of it.
+             prunable: !again, keys: nil)
     }
 
     // MARK: Links
@@ -184,7 +185,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let command = Command(u)
         if from == Launcher.raycast, let c = command { Prefs.raycastSeen.insert(c.rawValue) }
         switch command {
-        case .paste where !awake: if from != nil { welcome.show() }
         case .paste: if from != nil { pasteFromLauncher() }  // never because a web page asked
         case .shelf: showShelf()
         case .settings: showSettings()
@@ -220,7 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Lets go of what the next paste holds. The shots stay on the shelf.
     func clearBundle() {
-        guard awake, !pasting else { return }
+        guard !pasting else { return }
         poll()  // a shot copied just before is part of it
         viewer.close()
         stepBack()
@@ -250,17 +250,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The Dock icon was clicked.
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows, !main.unminimize() { if Prefs.setupDone || !shelf.shots.isEmpty { showShelf() } else { welcome.show() } }
+        if !hasVisibleWindows, !main.unminimize() { showShelf() }
         return true
     }
 
     // MARK: Clipboard
 
     func poll() {
-        // Asking macOS is cheap but not free: once a second while asleep, every five seconds after that.
+        // Asking macOS is cheap but not free: every five seconds. The guide looks more often while it's up.
         polls += 1
-        if polls % (awake ? 17 : 3) == 0 { checkAwake() }
-        guard awake else { return }
+        if polls % 17 == 0 { checkPermission() }
         checkHeldKeys()
         let pb = NSPasteboard.general
         let count = pb.changeCount
@@ -284,18 +283,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let s = shelf.add(png, from: frontApp) { added = s }
         }
         copied = added?.id ?? copied
-        if let s = added { repeatAsked = nil; showCount(); if Prefs.popups || welcome.isOpen { showNewShot(s) } }
+        if let s = added { repeatAsked = nil; showCount(); if Prefs.popups || welcome.isOpen || popup.staying { showNewShot(s) } }
     }
 
     func showNewShot(_ s: Shot) {
         let shots = shelf.batch
-        show(shots, start: shots.firstIndex(of: s) ?? shots.count - 1, at: .pointer, seconds: 3)
+        let at = shots.firstIndex(of: s) ?? shots.count - 1
+        // It joins the ones waiting to be dragged.
+        if popup.staying, let app = lastOtherApp { showToDrag(app, start: at) } else { show(shots, start: at, at: .pointer, seconds: 3) }
     }
 
     /// Shots to look through: arrows, leaving one out, a click for the large view, or dragging them all somewhere.
-    private func show(_ shots: [Shot], start: Int, at spot: Spot, seconds: Double) {
+    private func show(_ shots: [Shot], start: Int, at spot: Spot, seconds: Double?, note: String? = nil, prunable: Bool = true, keys: String? = Prefs.pasteKey.text) {
         let ids = Dictionary(shots.map { (shelf.url($0), $0.id) }) { a, _ in a }
-        popup.show(PopupContent(shots: shots.map(shelf.url), start: start, prunable: true, keys: Prefs.pasteKey.text),
+        popup.show(PopupContent(shots: shots.map(shelf.url), start: start, prunable: prunable, note: note, keys: keys),
                    at: spot, seconds: seconds,
                    onOpen: { [weak self] u in
                        guard let self, let id = ids[u] else { return }
@@ -331,8 +332,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// How many shots the next paste holds, beside the menu-bar icon.
     func showCount() {
-        let n = awake ? shelf.batch.count : 0
+        let n = shelf.batch.count
         statusItem.button?.title = n > 0 ? "\(n)" : ""
+        if popup.staying, popup.shows(gone: { !FileManager.default.fileExists(atPath: $0.path) }) { popup.hideNow() }  // deleted meanwhile
         main.model.refresh()
     }
 
@@ -354,7 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         heldPolls = held ? heldPolls + 1 : 0
         popup.held = held
         // Not over the question about pasting again: the keys are on their way to the second press.
-        if heldPolls == 2, !pasting, !asking, !NSApp.isActive, !viewer.isOpen, !hotKeys.isEmpty { showPreview(seconds: 2) }
+        if heldPolls == 2, !pasting, !asking, !popup.staying, !NSApp.isActive, !viewer.isOpen, !hotKeys.isEmpty { showPreview(seconds: 2) }
     }
 
     // MARK: Hotkeys
@@ -412,8 +414,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The shortcuts work everywhere except in ignored apps, and pasting not in Finder while ⌥⌘V would move files there.
     func refreshHotKeys() {
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        if !awake { failedKeys = [] }
-        if !awake || front.map(Prefs.ignored.contains) == true { unregisterHotKeys() } else { registerHotKeys(paste: !finderWants(front)) }
+        if front.map(Prefs.ignored.contains) == true { unregisterHotKeys() } else { registerHotKeys(paste: !finderWants(front)) }
     }
 
     /// Finder's own Move Item Here: files were copied last, and the shortcut is still ⌥⌘V.
@@ -428,13 +429,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func frontAppChanged(_ n: Notification) {
         if let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication { track(app) }
         refreshHotKeys()
+        // On the shelf you pick what goes in, so a popup with the old picks would be wrong.
+        DispatchQueue.main.async { [self] in if popup.staying, main.showsShelf { popup.hideNow() } }
     }
 
     // MARK: Paste
 
     /// `asked`: the menu says plainly that it pastes the last batch again, so it isn't questioned.
     func pasteBatch(asked: Bool = false, tries: Int = 0) {
-        guard awake, !pasting else { return }
+        guard !pasting else { return }
         viewer.close()  // it has the keyboard; the paste belongs to the app underneath
         poll()  // pick up a shot copied just before the shortcut
         if NSPasteboard.general.changeCount != lastCount, tries < 11 {  // it's still being copied
@@ -459,7 +462,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             showNoShots(at: .typing(app))
             return
         }
-        guard PastePermission.covers(bid) else { showNotHere(app); return }
+        guard PastePermission.covers(bid) else { showToDrag(app); return }
         pasting = true
         let lean = !Prefs.fullSize ? shelf.next.shots.map(shelf.url) : []
         Task { @MainActor in
@@ -546,8 +549,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 putClipboardBack(after: 0)
                 if !PastePermission.forEverything, NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier {
                     // Let into just this app, it can only choose Paste from the menu, and there isn't one here.
-                    popup.show(PopupContent(title: "NinjaClipy can't paste in \(app.localizedName ?? "this app")", detail: "It needs permission for all apps to paste there.", action: "Fix Permission", shake: true),
-                               at: .typing(app), seconds: 8, action: { [weak self] in self?.guide.start() })
+                    showToDrag(app)
                     return
                 }
                 popup.show(PopupContent(title: "That didn't go in", detail: "Click where you want \(shots.count == 1 ? "it" : "them") first.", keys: Prefs.pasteKey.text, after: "to try again", shake: true), at: .pointer, seconds: 5)
@@ -609,7 +611,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// What you do on top, the rest under one line. Updates and problems only turn up when there are any.
     func menuNeedsUpdate(_ menu: NSMenu) {
         shelf.expire()
-        checkAwake()
+        checkPermission()
         showCount()
         fill(menu)
     }
@@ -621,24 +623,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             i.isEnabled = false
             menu.addItem(i)
         }
-        if awake {
-            let (next, again) = shelf.next
-            let into = lastOtherApp?.localizedName.map { " into \($0)" } ?? ""
-            if next.isEmpty { plain(shelf.shots.isEmpty ? "No shots yet" : "Nothing picked") } else {
-                let shots = next.count == 1 ? "1 Shot" : "\(next.count) Shots"
-                let paste = add(menu, "Paste \(shots)\(again ? " Again" : "")\(into)", #selector(pasteFromMenu))
-                let k = Prefs.pasteKey
-                if k.key.count == 1 { paste.keyEquivalent = k.key.lowercased(); paste.keyEquivalentModifierMask = k.flags }
-            }
-        } else { add(menu, Prefs.setupDone ? "Fix Permission…" : "Finish Setup…", #selector(showWelcome)) }
-        if awake || !shelf.shots.isEmpty {
-            let open = add(menu, "Show Shelf" + (shelf.shots.isEmpty ? "" : " (\(shelf.shots.count))"), #selector(showShelf))
-            if awake, let k = Prefs.shelfKey, k.key.count == 1 { open.keyEquivalent = k.key.lowercased(); open.keyEquivalentModifierMask = k.flags }
+        let (next, again) = shelf.next
+        let into = lastOtherApp?.localizedName.map { " into \($0)" } ?? ""
+        let pastes = canPaste && lastOtherApp?.bundleIdentifier.map(PastePermission.covers) != false
+        if next.isEmpty { plain(shelf.shots.isEmpty ? "No shots yet" : "Nothing picked") } else {
+            let shots = next.count == 1 ? "1 Shot" : "\(next.count) Shots"
+            let paste = add(menu, pastes ? "Paste \(shots)\(again ? " Again" : "")\(into)" : "Show \(shots) to Drag", #selector(pasteFromMenu))
+            let k = Prefs.pasteKey
+            if k.key.count == 1 { paste.keyEquivalent = k.key.lowercased(); paste.keyEquivalentModifierMask = k.flags }
         }
+        let open = add(menu, "Show Shelf" + (shelf.shots.isEmpty ? "" : " (\(shelf.shots.count))"), #selector(showShelf))
+        if let k = Prefs.shelfKey, k.key.count == 1 { open.keyEquivalent = k.key.lowercased(); open.keyEquivalentModifierMask = k.flags }
         if !failedKeys.isEmpty { plain("⚠︎ \(failedKeys.joined(separator: ", ")) taken by another app") }
         menu.addItem(.separator())
         if let v = updates.ready { add(menu, "Install NinjaClipy \(v)…", #selector(checkForUpdates)) }
-        if Prefs.setupDone { add(menu, "Settings…", #selector(showSettings)) }
+        add(menu, "Settings…", #selector(showSettings))
         menu.addItem(NSMenuItem(title: "Quit NinjaClipy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
@@ -659,10 +658,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func checkForUpdates() { updates.check() }
 
-    @objc func showWelcome() { welcome.show() }
-
-    /// Nothing to set until setup has been finished once.
-    @objc func showSettings() { if Prefs.setupDone { main.show(.settings, self) } else { welcome.show() } }
+    @objc func showSettings() { main.show(.settings, self) }
 
     @objc func showAbout() { main.show(.about, self) }
 
@@ -679,12 +675,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(a, "About NinjaClipy", #selector(showAbout))
         add(a, "Check for Updates…", #selector(checkForUpdates))
         a.addItem(.separator())
-        if Prefs.setupDone { add(a, "Settings…", #selector(showSettings)).keyEquivalent = "," }
+        add(a, "Settings…", #selector(showSettings)).keyEquivalent = ","
         a.addItem(.separator())
         a.addItem(NSMenuItem(title: "Hide NinjaClipy", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
         a.addItem(NSMenuItem(title: "Quit NinjaClipy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         let w = sub("Window")
-        for (title, action, key) in [("Shelf", #selector(showShelf), "1"), ("Settings", #selector(showSettings), "2"), ("About", #selector(showAbout), "3")] where Prefs.setupDone || title != "Settings" {
+        for (title, action, key) in [("Shelf", #selector(showShelf), "1"), ("Settings", #selector(showSettings), "2"), ("About", #selector(showAbout), "3")] {
             add(w, title, action).keyEquivalent = key
         }
         w.addItem(.separator())
@@ -697,7 +693,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { NSSound.beep() }
     }
 
-    @objc func showShelf() { shelf.expire(); main.show(.shelf, self) }
+    @objc func showShelf() { if popup.staying { popup.hideNow() }; shelf.expire(); main.show(.shelf, self) }
 
     func toggleShelf() { if main.showsShelf { main.close() } else { showShelf() } }
 }

@@ -11,7 +11,6 @@ final class Guide {
     private var missing = 0
     private var started = Date()
     private var forAll = false   // allowed for some apps already; this is about the rest
-    private var target: String?  // or about this one
     private var leaving: Date?   // when the dialog on the card went away
     private var refused: Bool?   // on the list with nothing allowed; nil until macOS has answered
     private var asked: Date?     // when that was last asked
@@ -24,9 +23,8 @@ final class Guide {
 
     var running: Bool { timer != nil }
 
-    func start(for app: String? = nil) {
+    func start() {
         stop()
-        target = app
         missing = 0
         started = Date()
         forAll = PastePermission.ready
@@ -47,8 +45,7 @@ final class Guide {
     }
 
     private func tick() {
-        if forAll ? PastePermission.forEverything || target.map(PastePermission.covers) == true : PastePermission.ready {
-            if let t = target { Prefs.letIn.insert(t) }
+        if forAll ? PastePermission.forEverything : PastePermission.ready {
             stop()
             onDone?()
             return

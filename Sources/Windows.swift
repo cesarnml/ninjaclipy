@@ -46,24 +46,14 @@ struct SettingsView: View {
                 GridRow { if Raycast.installed { raycast } else { Color.clear.gridCellUnsizedAxes(.vertical) }; general }
             }
             .fixedSize(horizontal: false, vertical: true)
-            if PastePermission.ready { macKeys } else { permission }
+            macKeys
         }
         .frame(width: Self.width)
     }
 
-    private var permission: some View {
-        HStack(spacing: 14) {
-            Text("NinjaClipy needs your permission to paste.").font(.system(size: 15, weight: .bold, design: .rounded))
-            Spacer()
-            Button("Fix Permission") { app?.welcome.show() }.controlSize(.large)
-        }
-        .foregroundStyle(.white).padding(.horizontal, 18).frame(height: 60)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Look.header))
-    }
-
     private var shortcuts: some View {
         Card(title: "NinjaClipy shortcuts", symbol: "command", tint: ninjaRed) {
-            KeyRecorder(title: "Paste bundle", combo: bind({ Prefs.pasteKey }, { if let k = $0 { Prefs.pasteKey = k } }), note: $note, app: app)
+            KeyRecorder(title: PastePermission.ready ? "Paste bundle" : "Show bundle to drag", combo: bind({ Prefs.pasteKey }, { if let k = $0 { Prefs.pasteKey = k } }), note: $note, app: app)
             KeyRecorder(title: "Open shelf", combo: bind({ Prefs.shelfKey }, { Prefs.shelfKey = $0 }), note: $note, clearable: true, app: app)
             Row(title: "Hold to see bundle") {
                 HStack(spacing: 6) { ForEach(KeyCombo.signs, id: \.sign, content: peekKey) }
@@ -71,6 +61,12 @@ struct SettingsView: View {
             // Always here and always one line, so nothing moves when it has something to say.
             Text(KeyCombo.text(Prefs.peekKeys).count == 1 ? "Pick at least two keys to hold, or none." : note ?? "Click a shortcut to change it.")
                 .font(.callout).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        } trailing: {
+            if !PastePermission.ready {
+                Button("Set Up Paste") { app?.welcome.show() }.buttonStyle(.borderedProminent).tint(Look.coral).help("Have NinjaClipy paste your screenshots for you")
+            } else if !PastePermission.forEverything {
+                Button("Allow All Apps") { app?.guide.start() }.help("NinjaClipy pastes only in the apps you allowed")
+            }
         }
     }
 
