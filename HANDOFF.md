@@ -2,6 +2,8 @@
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
+**Next up:** the app working without any permission. The design, the decisions and why are in `docs/no-permission-mode.md`; not built yet.
+
 ## Names
 The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "the large view" in older notes), NinjaClipy Shelf and NinjaClipy Settings. Use the full name in headings and the first time one comes up; after that "the popup" or "the shelf" is fine. Never "Zoom" on its own to users: that's a video call.
 
@@ -32,7 +34,7 @@ The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "th
 - Shots picked by hand on the shelf go in on the first press, even the ones just pasted, unless they're still attached. So does the menu's "Paste 3 Shots Again", which says what it does.
 - If everything is still attached, it says "Already in your prompt" and doesn't ask. After a paste that didn't go in, the next press tries again without asking.
 - The popup's "again" badge is gone: popups only show shots that haven't been pasted.
-- The bundle without permissions, once planned as 1.1, is still to come.
+- The bundle without permissions, once planned as 1.1, is still to come: designed on 2026-12-27, see `docs/no-permission-mode.md`.
 
 ## What changed in 1.0.0
 - **Out since 2026-12-24, not announced yet:** the website, updates and Homebrew all give 1.0.0. Cesar's LinkedIn post comes on or after Christmas. For a test version first: `./release.sh --beta`, then `./release.sh --promote`.
