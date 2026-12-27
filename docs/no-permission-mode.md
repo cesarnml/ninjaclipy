@@ -83,12 +83,8 @@ Quit NinjaClipy first, or both copies answer the shortcut. This one behaves as i
 `echo none > build/permission && open -n --env NINJACLIPY_PERMISSION="$PWD/build/permission" build/NinjaClipy.app --args -onboarded NO -wasAllowed NO`
 
 ## Released
-1.3.0, on 2026-12-27. Cesar installed it fresh, dragged into Claude Code, Codex and Antigravity, then set up Paste: all of it worked. The docs and the README cover both ways.
+1.3.0, on 2026-12-27. Cesar installed it fresh, dragged into Claude Code, Codex and Antigravity, then set up Paste: all of it worked. The docs and the README cover both ways, and since 2026-12-28 so does the landing page (see `HANDOFF.md`).
 
 ## Still to do
-- **The landing page doesn't mention the choice yet.** Cesar wants to work out its design and words himself, in a session of its own, so don't change it before that. To settle:
-  - Whether the pills appear on the page at all, or stay a surprise in the app.
-  - How to show that Drag & Drop is part of Paste, not a different product: Paste does everything Drag & Drop does, and adds to it (Cesar).
-  - "Setup takes about a minute" under the download button: only Paste needs it now.
 - Going straight to the setup steps from Set Up Paste in Settings, instead of asking the question again: suggested, not decided.
 - The permission for chosen apps only: right in the end, not now.

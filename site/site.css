@@ -3,8 +3,8 @@
 @font-face { font-family: "Red Hat Display"; src: url(rhd-800.woff2) format("woff2"); font-weight: 800; font-display: swap; }
 :root { --red: #d1352a; --deep: #8f1d15; --ink: #22161a; --navy: #2b2f63; --blush: #f6d9d5; }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--red); color: #fff; font: 500 18px/1.5 "Red Hat Display", system-ui, sans-serif; overflow-x: hidden; }
+html { scroll-behavior: smooth; overflow-x: clip; }
+body { margin: 0; background: var(--red); color: #fff; font: 500 18px/1.5 "Red Hat Display", system-ui, sans-serif; overflow-x: clip; }
 a { color: inherit; text-underline-offset: .18em; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
 h1, h2, h3, p, figure { margin: 0; }
@@ -288,3 +288,39 @@ footer p { max-width: 48ch; }
 @media (max-width: 960px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .steps { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { nav a[href="#how"] { display: none; } .agent { grid-template-columns: minmax(0, 1fr); } .side { flex-wrap: nowrap; padding: 11px 12px; border-radius: 16px 16px 0 0; } .side i { margin: 5px 0 0; flex: none; } .side b { flex: 0 1 auto; padding: 1px 8px; background: none; } .side span { display: none; } .docs .pop { padding: 20px 14px; } .docs td:first-child { white-space: normal; } }
+
+/* ── Paste or Drag & Drop: red or blue, for the whole page ── */
+[data-pill=blue] { --red: #1c5fd0; --deep: #0e3a86; }
+[data-pill=red] .on-blue, [data-pill=blue] .on-red { display: none; }
+.popup, .zoom .win, .zoom .peekup { --red: #d1352a; }
+/* Two tabs on the demo's own window. The open one is part of the window; the ninja stands behind its edge. */
+.pick { --n: 118px; position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.pick button { min-height: 48px; padding: 0 calc(var(--n) * .42) 0 0; border: 0; border-radius: 14px 14px 0 0; background: rgba(0, 0, 0, .22); color: #fff; font: 700 17px/1 "Red Hat Display", system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: background .15s; }
+.pick button:last-child { padding: 0 0 0 calc(var(--n) * .42); }
+.pick button:hover { background: rgba(0, 0, 0, .36); }
+.pick [aria-pressed=true], .pick [aria-pressed=true]:hover { background: #28262c; } .pick [data-pick=blue][aria-pressed=true] { background: #1d1c21; }
+[data-pill=red] .agent, [data-pill=red] .side { border-top-left-radius: 0; } [data-pill=blue] .agent { border-top-right-radius: 0; }
+.agent { position: relative; }
+.shades { position: absolute; left: 50%; bottom: 0; width: var(--n); margin-left: calc(var(--n) / -2); pointer-events: none; }
+.shades img { display: block; width: 100%; height: auto; } .shades img + img { position: absolute; inset: 0; transition: transform .25s cubic-bezier(.3, 0, .3, 1.6); }
+.pr { transform-origin: 22% 73%; } .pb { transform-origin: 78% 73%; }
+[data-pill=red] .pr, [data-pill=blue] .pb, .pick:has([data-pick=red]:hover) .pr, .pick:has([data-pick=blue]:hover) .pb { transform: scale(1.35); }
+/* As much of it hangs below as the tabs add, so the row is no taller and the download button stays put. */
+@media (min-width: 761px) { .demo { margin-block: 24px -72px; } }
+@media (max-width: 760px) { .demo { margin-top: 52px; } }
+@media (max-width: 480px) { .pick { --n: 116px; } .pick button { font-size: 16px; } .pick [data-pick=blue][aria-pressed=true] { background: #28262c; } }
+
+/* Blue's demo: the popup offers the shots, and they get dragged in. site.js moves it all. */
+.offer { position: absolute; right: 14px; bottom: -34px; width: 178px; padding: 10px 10px 9px; border-radius: 14px; background: #fff; color: var(--ink); border: 2.5px solid #d1352a; box-shadow: 0 14px 30px rgba(6, 14, 40, .5); text-align: center; font-size: 14px; opacity: 0; }
+.offer > svg { display: block; width: 100%; height: 84px; border-radius: 8px; background: #e9e7ee; padding: 6px 0; margin-bottom: 7px; }
+.offer img { position: absolute; left: 10px; bottom: calc(100% - 1px); width: 66px; height: auto; }
+.drag { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
+.drag svg { position: absolute; left: -56px; top: -42px; width: 112px; height: 84px; filter: drop-shadow(0 4px 7px rgba(0, 0, 0, .45)); }
+.drag svg:nth-child(1) { transform: translate(14px, -12px) rotate(7deg); } .drag svg:nth-child(2) { transform: translate(7px, -6px) rotate(3deg); }
+.drag .arrow { left: -2px; top: -2px; width: 22px; height: 30px; }
+.needs { margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: #e3ecfb; font-size: 17px; max-width: 46ch; }
+.needs button { min-height: 32px; padding: 0; border: 0; background: none; color: #a8261c; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
+
+/* The color pours out of the pill you pick. */
+::view-transition-old(root) { animation: none; } ::view-transition-new(root) { animation: pour .7s cubic-bezier(.5, 0, .2, 1); }
+@keyframes pour { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(150vmax at var(--x) var(--y)); } }

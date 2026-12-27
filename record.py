@@ -17,7 +17,7 @@ CLOCK = f"""(() => {{ const later = setTimeout, now = performance.now.bind(perfo
   window.setTimeout = (f, ms, ...a) => later(f, (ms || 0) * {SLOW}, ...a)
   performance.now = () => now() / {SLOW}
   window.requestAnimationFrame = f => frame(() => f(performance.now())) }})()"""
-STYLE = 'nav, .pitch p:not(.says) { display: none !important } html { scroll-behavior: auto !important } ::-webkit-scrollbar { display: none }'
+STYLE = 'nav, .pick, .pitch p:not(.says) { display: none !important } .demo { margin-block: 0 !important } .agent, .side { border-top-left-radius: 16px !important } html { scroll-behavior: auto !important } ::-webkit-scrollbar { display: none }'
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass

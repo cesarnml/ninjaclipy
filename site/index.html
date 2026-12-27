@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-pill="red">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -47,17 +47,19 @@
       <button class="keys" type="button" aria-label="Press Option, Command, V to replay the paste">
         <span class="key"><b>⌥</b><i>option</i></span>
         <span class="key"><b>⌘</b><i>command</i></span>
-        <span class="key"><b>V</b><i>paste them all</i></span>
+        <span class="key"><b>V</b><i class="on-red">paste them all</i><i class="on-blue">show them all</i></span>
       </button>
       <img class="ninja" src="ninja.webp" width="688" height="768" alt="">
     </div>
     <div class="pitch">
       <div>
-        <h1>Copy a few screenshots, paste them all at once</h1>
-        <p>Your Mac’s clipboard only holds one screenshot at a time. NinjaClipy holds the whole batch, and one shortcut attaches them to your prompt.</p>
+        <h1><span class="on-red">Copy a few screenshots, paste them all at once</span><span class="on-blue">Copy a few screenshots, drag them all in at once</span></h1>
+        <p>Your Mac’s clipboard only holds one screenshot at a time. NinjaClipy holds the whole batch, and one shortcut <span class="on-red">attaches them to your prompt.</span><span class="on-blue">shows them, ready to drag into your prompt.</span></p>
         <p>Made for the Claude, Codex and Antigravity apps.</p>
-        <p class="get"><a class="btn" href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download for Mac</a><span>Free, for macOS 13 or later.<br>Setup takes about a minute.</span></p>
+        <p class="get"><a class="btn" href="https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg">Download for Mac</a><span>Free, for macOS 13 or later.<br><span class="on-red">Setup takes about a minute.</span><span class="on-blue">No setup. It works right away.</span></span></p>
       </div>
+      <div class="demo">
+      <div class="pick" role="group" aria-label="How ⌥⌘V works"><button type="button" data-pick="red" aria-pressed="true">Paste</button><span class="shades" aria-hidden="true"><img src="shades.webp" width="556" height="556" alt=""><img class="pr" src="pr.webp" alt=""><img class="pb" src="pb.webp" alt=""></span><button type="button" data-pick="blue" aria-pressed="false">Drag &amp; Drop</button></div>
       <div class="agent" role="img" aria-label="A coding agent's app. The agent says the signup page is running and asks what to change. In the message box are three screenshots of the signup and three notes: the logo is too big, make this button blue, what does this error even mean?">
         <div class="side"><i></i><i></i><i></i><b>Signup page</b><span>Dark mode</span><span>Flaky tests</span><span>Fix the footer</span></div>
         <div class="talk">
@@ -68,6 +70,9 @@
             <div class="tools"><span class="plus">+</span><span class="chip">my-app</span><span class="chip">main</span><span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
           </div>
         </div>
+        <div class="offer"><img src="peek.webp" width="164" height="96" alt=""><svg><use href="#s1"/></svg><b>Drag these 3 shots</b></div>
+        <div class="drag"><svg><use href="#s3"/></svg><svg><use href="#s2"/></svg><svg><use href="#s1"/></svg><svg class="arrow" viewBox="0 0 20 28"><path d="M2 2v20l5-4.6 3.4 7.8 3.6-1.6-3.4-7.6H18Z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></div>
+      </div>
       </div>
     </div>
   </header>
@@ -78,6 +83,7 @@
   <div>
     <h2>Smart enough to skip duplicates</h2>
     <p class="lead">Before it pastes, NinjaClipy checks which screenshots are already in your prompt and adds only what’s missing.</p>
+    <p class="needs on-blue">This one needs Paste, which also does everything Drag &amp; Drop does. <button type="button" data-pick="red">Switch to Paste</button></p>
   </div>
   <button class="scene dupes" type="button" disabled aria-label="Two of three screenshots are already in the prompt. The shortcut adds the third, and NinjaClipy says: Added 1. The other 2 were already there.">
     <span class="box"><span class="shots"><svg><use href="#s1"/></svg><svg><use href="#s2"/></svg><svg><use href="#s3"/></svg></span><span class="note">Three things on the signup page.</span><span class="tools"><span class="plus">+</span><span class="chip">my-app</span><span class="chip">main</span><span class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span></span>

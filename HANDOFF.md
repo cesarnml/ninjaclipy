@@ -2,13 +2,14 @@
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
-**Next up:** the landing page, with Cesar: it doesn't mention Drag & Drop or the pills yet. The open questions are at the end of `docs/no-permission-mode.md`. NinjaClipy works without any permission since 1.3.0 (2026-12-27).
+**Next up:** nothing agreed. The landing page covers Paste and Drag & Drop since 2026-12-28 (below), and what's still open is at the end of `docs/no-permission-mode.md`. NinjaClipy works without any permission since 1.3.0 (2026-12-27).
 
 ## Names
 The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "the large view" in older notes), NinjaClipy Shelf and NinjaClipy Settings. Use the full name in headings and the first time one comes up; after that "the popup" or "the shelf" is fine. Never "Zoom" on its own to users: that's a video call.
 
 ## Landing page (after 0.9.5)
 - **Each section sells one reason to use the app.** No internal details: paste order and "since your last paste" stay in the docs. No setup section: the app teaches setup, and the docs have the steps.
+- **Paste or Drag & Drop** (2026-12-28): two tabs on the demo's own window, with the ninja in shades between them. Picking one turns the page red or blue (`data-pill` on `<html>`; `.on-red` and `.on-blue` hold the words that differ) and plays its demo. Cesar's calls: the switch isn't at the very top, because a choice there isn't selling anything. The page opens on Paste, since the app is opinionated, and missing the switch is fine. Keep the area by the download button calm: names only on the tabs, and Download is the only white button. The switch must not push Download down.
 - **The scenes** (`.scene` in `site/`) are drawn finished in the HTML. `site.js` puts them back to the first frame, starts one when all of it is on screen (or as much as fits), and adds a class per step; a click replays it.
 - **"NinjaClipy saves you tokens"** (`.tokens`): 3,528, 1,176 and 67% are from a real 2300×1534 selection pasted into Claude. Cesar wants it said plainly there, with no footnote about bigger shots; the docs have that.
 - **The README's pictures** (`site/readme/`) are the site's scenes recorded by `record.py`; run it again after changing `#demo`, `.tokens` or `.zoom`. The README loads them from the website, since GitHub's own image server failed on the old banner.

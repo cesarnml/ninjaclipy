@@ -15,7 +15,9 @@ function press() {
 const gap = 500, flight = 1050
 function paste() {
   press()
+  stopDrag()
   if (still.matches) return
+  if (root.dataset.pill === 'blue') return drag()
   const from = ninja.getBoundingClientRect()
   const hand = { x: from.left + from.width * .95, y: from.top + from.height * .37 }
   ninja.getAnimations().forEach(a => a.cancel())
@@ -37,6 +39,44 @@ function paste() {
     ], { duration: 420, delay: Math.max(0, delay - 170), easing: 'ease-out' })
   })
 }
+
+// Drag & Drop's demo: the popup shows up, and the pointer drags all three into the chat box.
+const root = document.documentElement
+const agent = hero.querySelector('.agent'), offer = hero.querySelector('.offer'), held = hero.querySelector('.drag')
+const heldShots = [...held.querySelectorAll('svg:not(.arrow)')]
+let moves = []
+function stopDrag() { moves.forEach(a => a.cancel()); moves = [] }
+function drag() {
+  shots.forEach(s => s.getAnimations().forEach(a => a.cancel()))
+  const total = 3900, at = ms => ms / total
+  const frame = agent.getBoundingClientRect(), from = offer.getBoundingClientRect(), to = shots[1].getBoundingClientRect()
+  const spot = (r, dx = 0, dy = 0) => `translate(${r.left - frame.left + r.width / 2 + dx}px, ${r.top - frame.top + r.height / 2 + dy}px)`
+  const go = (el, steps) => moves.push(el.animate(steps, { duration: total, fill: 'backwards' }))
+  go(offer, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 0, transform: 'translateY(10px)', offset: at(200) }, { opacity: 1, transform: 'none', offset: at(380) },
+    { opacity: 1, transform: 'none', offset: at(3050) }, { opacity: 0, transform: 'none', offset: at(3300) }, { opacity: 0, transform: 'none' }])
+  go(held, [{ opacity: 0, transform: spot(from, 70, 90) }, { opacity: 0, transform: spot(from, 70, 90), offset: at(650) }, { opacity: 1, transform: spot(from, 60, 76), offset: at(750), easing: 'ease-in-out' },
+    { opacity: 1, transform: spot(from), offset: at(1300) }, { opacity: 1, transform: spot(from), offset: at(1650), easing: 'cubic-bezier(.45, 0, .3, 1)' },
+    { opacity: 1, transform: spot(to), offset: at(2650) }, { opacity: 1, transform: spot(to), offset: at(3300) }, { opacity: 0, transform: spot(to, 10, 14), offset: at(3600) }, { opacity: 0, transform: spot(to, 10, 14) }])
+  heldShots.forEach(s => go(s, [{ opacity: 0 }, { opacity: 0, offset: at(1450) }, { opacity: .95, offset: at(1600) }, { opacity: .95, offset: at(2800) }, { opacity: 0, offset: at(2880) }, { opacity: 0 }]))
+  shots.forEach((s, i) => go(s, [{ opacity: 0, scale: .8 }, { opacity: 0, scale: .8, offset: at(2800 + i * 70) }, { opacity: 1, scale: 1.05, offset: at(2960 + i * 70) }, { opacity: 1, scale: 1, offset: at(3080 + i * 70) }, { opacity: 1, scale: 1 }]))
+}
+
+// Red or blue: the page takes the color, and the demo plays it.
+const picks = document.querySelectorAll('[data-pick]')
+picks.forEach(b => b.addEventListener('click', () => {
+  const pill = b.dataset.pick
+  if (pill === root.dataset.pill) return paste()
+  const inHand = b.closest('.pick')?.querySelector('.shades').getBoundingClientRect(), r = b.getBoundingClientRect()
+  root.style.setProperty('--x', (inHand ? inHand.left + inHand.width * (pill === 'red' ? .22 : .78) : r.left + r.width / 2) + 'px')
+  root.style.setProperty('--y', (inHand ? inHand.top + inHand.height * .73 : r.top + r.height / 2) + 'px')
+  const turn = () => {
+    stopDrag()
+    root.dataset.pill = pill
+    hero.querySelectorAll('.pick button').forEach(p => p.setAttribute('aria-pressed', p.dataset.pick === pill))
+  }
+  if (!document.startViewTransition || still.matches) { turn(); paste(); return }
+  document.startViewTransition(turn).finished.catch(() => {}).then(paste)
+}))
 
 keys.addEventListener('click', paste)
 // The real shortcut works here too (unless NinjaClipy is running and gets it first).
