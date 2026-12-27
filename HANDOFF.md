@@ -21,10 +21,10 @@ The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "th
 
 ## What changed in 1.2.0
 - **Half-size pastes for agents** (`Lean.swift`). Models charge by a picture's width and height, not its file size: Claude one token per 28×28 dots, OpenAI per 32×32. A Retina shot (144 dpi) goes into the apps in `Prompt.readable` at half size, about a quarter of the pixels. Tested on random text at 9 to 13 points: one letter in 720 misread, an I for an l. Full-screen shots gain little in Claude's app, which shrinks pictures to 2000 pixels wide itself. Small shots, 1x screens, dragging and every other app (Finder too) get the picture as it was copied. The copies are made at the press, in `Shelf/Half`, under the same name (smart paste goes by names) and dated like the original, which is how a stale one is told apart.
-- **Deleting one shot can be undone** (`Shelf.drop`, `undrop`): D, ⌫ or the trash icon, then ⌘Z. The files stay until the shelf closes. Delete All can't be undone, so it's the one that asks. Return says yes, except when a web page opened the link, since you may be typing.
+- **Deleting one shot can be undone** (`Shelf.drop`, `undrop`): D, ⌫ or the trash icon, then ⌘Z. The files stay until the shelf closes. Delete All can't be undone, so it's the one that asks. Return always says yes.
 - **Deselect All is ⇧⌘A.** Not Esc: picking, Esc, then pasting is how the shelf gets used.
 - **Copied from** (was "Taken in") counts NinjaClipy itself: `frontApp` says where a copy comes from, `lastOtherApp` where a paste goes. The time sits on the picture now.
-- **Raycast:** NinjaClipy Zoom (newest shot) and Clear NinjaClipy Bundle (keeps the shots, launchers only). Cesar wanted no shortcuts of our own for these. A link can bring NinjaClipy to the front with no window, so `stepBack` returns you to your app.
+- **Raycast:** NinjaClipy Zoom (newest shot) and Clear NinjaClipy Bundle (keeps the shots). Cesar wanted no shortcuts of our own for these. A link can bring NinjaClipy to the front with no window, so `stepBack` returns you to your app.
 - **Popups are smaller.** Small is 206×133, measured from the Mac's own screenshot preview.
 
 ## What changed in 1.1.0
@@ -89,7 +89,7 @@ Never released on its own: a slow connection stopped it twice, so it went out as
 - **"Change…"** (`MacKeys.openSettings`): System Settings keeps whatever item was selected, so NinjaClipy waits for the list and selects Screenshots itself. Without the permission it quits and reopens System Settings.
 - **Shortcut recorder:** a refused shortcut shakes and the old one stays. One line at the bottom of the card always holds the message, so nothing moves. macOS never tells us which app owns a shortcut.
 - **No popup on switching to an agent** any more: holding the peek keys replaced it.
-- **Links:** `ninjaclipy://shelf`, `settings`, `clear` (asks first, since any web page can open a link), and `paste`, accepted only when the sender is a known launcher (`Launcher`, from the Apple event's sender pid). Settings hands them to Raycast through its quicklink import page, whose address differs between Raycast 1 and 2 (taken from raycast/ray-so). Raycast 2 takes only its own icons, and doesn't say which commands it has: one counts as added once it has been run from there.
+- **Links:** `ninjaclipy://shelf`, `settings`, `clear` (asks first, since any web page can open a link), and `paste`, accepted only when the sender is a known launcher (`Launcher`, from the Apple event's sender pid). Raycast opens links through `open`, which has often quit before we look, so a sender that's gone counts while a launcher is running (1.2.3; until then commands from Raycast were dropped at random). `clear-bundle` takes anyone. Settings hands them to Raycast through its quicklink import page, whose address differs between Raycast 1 and 2 (taken from raycast/ray-so). Raycast 2 takes only its own icons, and doesn't say which commands it has: one counts as added once it has been run from there.
 - Supported apps, desktop only: Claude Code (first among equals), Claude, ChatGPT/Codex, Antigravity. No terminals.
 - Naming: settled on 2026-12-24, it stays NinjaClipy.
 

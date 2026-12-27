@@ -219,6 +219,12 @@ func selfTest() -> Int32 {
     check(Command(URL(string: "ninjaclipy://shelf")!) == .shelf && Command(URL(string: "ninjaclipy://CLEAR/")!) == .clear && Command(URL(string: "ninjaclipy://clear-bundle")!) == .clearBundle, "reads our links")
     check(Command(URL(string: "ninjaclipy://nope")!) == nil && Command(URL(string: "https://shelf")!) == nil, "ignores others")
     check(Launcher.sender() == nil, "no launcher, no trust")
+    let helper = Process()
+    helper.executableURL = URL(fileURLWithPath: "/usr/bin/true")
+    try? helper.run(); helper.waitUntilExit()
+    check(Launcher.launcher(behind: helper.processIdentifier) { $0 == Launcher.raycast } == Launcher.raycast, "Raycast's helper has already quit: still Raycast")
+    check(Launcher.launcher(behind: helper.processIdentifier) { _ in false } == nil, "but not without a launcher running")
+    check(Launcher.launcher(behind: 1) { _ in true } == nil, "a sender that's still there has to be one")
     let ctx = URLComponents(url: Raycast.importURL(v2: true)!, resolvingAgainstBaseURL: false)?.queryItems?.first?.value ?? ""
     check((try? JSONSerialization.jsonObject(with: Data(ctx.utf8)) as? [[String: String]])?.map { $0["link"] } == ["ninjaclipy://paste", "ninjaclipy://zoom", "ninjaclipy://shelf", "ninjaclipy://settings", "ninjaclipy://clear-bundle", "ninjaclipy://clear"], "hands Raycast its commands")
 
@@ -342,7 +348,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
     }
     sm.tab = .shelf
     draw(NSHostingView(rootView: ViewerView(model: ViewerModel(), flip: Flipper(some.shots.map(\.id), at: some.shots.last?.id), shelf: some, toggle: { _ in }, draw: { _, _ in }, close: {})), NSSize(width: 1400, height: 900), "big.png")
-    for (n, enter) in [("", true), ("-link", false)] { let v = NSHostingView(rootView: DeleteAll(count: 5, enter: enter, cancel: {}, delete: {})); draw(v, v.fittingSize, "delete-all\(n).png") }
+    do { let v = NSHostingView(rootView: DeleteAll(count: 5, cancel: {}, delete: {})); draw(v, v.fittingSize, "delete-all.png") }
     let urls = some.shots.suffix(3).map(some.url)
     popup(PopupContent(shots: Array(urls.suffix(1)), prunable: true, keys: "⌥⌘V"), "popup-new.png")
     popup(PopupContent(shots: urls, prunable: true, keys: "⌥⌘V"), "popup-bundle.png")

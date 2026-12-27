@@ -41,7 +41,6 @@ final class ShelfModel: ObservableObject {
     @Published var filter = ShelfFilter.all
     @Published var tab = Tab.shelf
     @Published var confirming = false    // asking whether to delete everything
-    var enterDeletes = false             // Return says yes: only when you asked for it yourself, not a web page
     @Published var band: Set<String>?    // what a rectangle being drawn would pick
     var hovered: String?
     var anchor: String?                  // the last shot clicked: ⇧-click picks from here
@@ -52,7 +51,6 @@ final class ShelfModel: ObservableObject {
     var pickNone: (() -> Void)?
     var delete: ((String) -> Void)?
     var undelete: (() -> Bool)?          // false: there was nothing to bring back
-    func confirm(enter: Bool) { enterDeletes = enter; confirming = true }
     func refresh() { tick += 1 }
 }
 
@@ -120,7 +118,7 @@ struct ShelfView: View {
             }
         }
         .sheet(isPresented: $model.confirming) {
-            DeleteAll(count: shelf.shots.count, enter: model.enterDeletes, cancel: { model.confirming = false }) {
+            DeleteAll(count: shelf.shots.count, cancel: { model.confirming = false }) {
                 model.confirming = false
                 shelf.clear(); model.filter = .all; changed()
             }
@@ -269,7 +267,7 @@ struct ShelfView: View {
             if n > 0 { Button { shelf.pick([]); changed() } label: { HStack(spacing: 6) { Text("Deselect All"); Text("⇧⌘A").foregroundStyle(.secondary) } } }
             Menu("Delete") {
                 if n > 0 { Button("Delete \(n) Picked") { delete(shelf.bundle) } }
-                Button("Delete All…") { model.confirm(enter: true) }
+                Button("Delete All…") { model.confirming = true }
             }
             .fixedSize().disabled(shelf.shots.isEmpty)
         }
@@ -281,7 +279,6 @@ struct ShelfView: View {
 /// Asks before deleting everything: the one delete that can't be undone.
 struct DeleteAll: View {
     let count: Int
-    let enter: Bool   // Return deletes
     let cancel: () -> Void
     let delete: () -> Void
 
@@ -291,16 +288,16 @@ struct DeleteAll: View {
             Text("You can't get \(count == 1 ? "it" : "them") back.").foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 key("Cancel", "esc", Color.primary, Color.primary.opacity(0.12), cancel).keyboardShortcut(.cancelAction)
-                key("Delete All", enter ? "↩" : nil, .white, Look.header, delete).keyboardShortcut(enter ? .defaultAction : nil)
+                key("Delete All", "↩", .white, Look.header, delete).keyboardShortcut(.defaultAction)
             }
             .padding(.top, 12)
         }
         .padding(22).frame(width: 340).background(Look.card)
     }
 
-    private func key(_ title: String, _ hint: String?, _ ink: Color, _ fill: Color, _ act: @escaping () -> Void) -> some View {
+    private func key(_ title: String, _ hint: String, _ ink: Color, _ fill: Color, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
-            HStack(spacing: 7) { Text(title).fontWeight(.semibold); if let hint { Text(hint).opacity(0.75) } }
+            HStack(spacing: 7) { Text(title).fontWeight(.semibold); Text(hint).opacity(0.75) }
                 .foregroundStyle(ink).frame(maxWidth: .infinity).frame(height: 34)
                 .background(RoundedRectangle(cornerRadius: 9).fill(fill)).contentShape(Rectangle())
         }

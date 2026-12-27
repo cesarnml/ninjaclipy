@@ -276,7 +276,7 @@ struct AboutView: View {
 // MARK: - Raycast
 
 /// `ninjaclipy://shelf` and friends, for Raycast and other launchers. Any app or web page can open one, so deleting
-/// asks first, and pasting and clearing the bundle are only for launchers you run yourself.
+/// asks first, and pasting is only for launchers you run yourself.
 enum Command: String, CaseIterable {
     case paste, zoom, shelf, settings, clearBundle = "clear-bundle", clear
     var name: String {
@@ -313,13 +313,23 @@ enum Launcher {
     static let raycast = "com.raycast.macos"
     static let known: Set<String> = [raycast, "com.runningwithcrayons.Alfred", "at.obdev.LaunchBar"]
 
-    /// The launcher that sent the link being opened right now, if one did. Raycast's helpers count as Raycast.
+    /// The launcher that sent the link being opened right now, if one did.
     static func sender() -> String? {
-        guard var pid = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value else { return nil }
+        guard let pid = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: keySenderPIDAttr)?.int32Value else { return nil }
+        return launcher(behind: pid) { b in !NSRunningApplication.runningApplications(withBundleIdentifier: b).isEmpty }
+    }
+
+    /// Raycast's helpers count as Raycast. It sends a link through one that quits right away, often before we can look:
+    /// a sender that's already gone is taken for a launcher that's running. A browser is still there after opening a link.
+    static func launcher(behind sender: pid_t, isRunning: (String) -> Bool) -> String? {
+        var pid = sender
         for _ in 0..<4 where pid > 1 {
             if let b = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier, known.contains(b) { return b }
             var info = proc_bsdinfo()
-            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return nil }
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else {
+                guard pid == sender, errno == ESRCH else { return nil }
+                return isRunning(raycast) ? raycast : known.first(where: isRunning)
+            }
             pid = Int32(info.pbi_ppid)
         }
         return nil

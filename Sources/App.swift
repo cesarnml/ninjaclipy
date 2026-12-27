@@ -189,12 +189,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .shelf: showShelf()
         case .settings: showSettings()
         case .zoom: zoomNewest()
-        case .clearBundle: if from != nil { clearBundle() }  // never because a web page asked
+        case .clearBundle: clearBundle()  // whoever asked: the shots stay on the shelf
         case .clear:
             shelf.expire()
             if shelf.shots.isEmpty { popup.show(PopupContent(title: "The shelf is already empty"), at: .pointer, seconds: 2.5); return }
             showShelf()
-            DispatchQueue.main.async { self.main.model.confirm(enter: from != nil) }  // it slides out of the window, which has to be up
+            DispatchQueue.main.async { self.main.model.confirming = true }  // it slides out of the window, which has to be up
         case nil: break
         }
     }
