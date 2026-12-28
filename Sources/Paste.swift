@@ -103,11 +103,11 @@ enum PastePermission {
     }
     static var refusedNow: Bool { IOHIDCheckAccess(kIOHIDRequestTypePostEvent) == kIOHIDAccessTypeDenied }
 
-    /// It can paste: everywhere, or in at least one app that's here.
+    /// It can paste: everywhere, or in chosen apps, the ones macOS asks about first included.
     static var ready: Bool {
         if let p = pretend { return p == "some" || p == "all" }
         guard any else { return false }
-        if forEverything { return true }
+        if forEverything || Prefs.choseApps { return true }
         // Apps it was let into before count while they're closed too.
         if Prompt.readable.union(Prefs.letIn).contains(where: covers) { return true }
         guard let one = NSWorkspace.shared.runningApplications.first(where: { $0.activationPolicy == .regular && $0.bundleIdentifier.map(covers) == true })?.bundleIdentifier else { return false }
@@ -115,10 +115,33 @@ enum PastePermission {
         return true
     }
 
+    /// It pastes there, though macOS may ask you first.
+    static func reaches(_ app: String) -> Bool { covers(app) || (any && Prefs.asks.contains(app)) }
+
     static func covers(_ app: String) -> Bool {
         if let p = pretend { return p == "all" || (p == "some" && app == "com.anthropic.claudefordesktop") }
         if #available(macOS 27.3, *) { return forEverything || check([app], ask: false) }
         return AXIsProcessTrusted()
+    }
+
+    /// Asks an app for something for real, which is what makes macOS put its question to you if the app is on Ask First.
+    /// For an app that isn't on the list nothing happens. Every call asks again, even right after Not Now: one per paste.
+    static func knock(pid: pid_t) {
+        guard pretend == nil, #available(macOS 27.3, *) else { return }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1)
+        var v: AnyObject?
+        AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &v)
+    }
+
+    /// The part of macOS that asks.
+    static let asker = "com.apple.accessibility.universalAccessAuthWarn"
+
+    /// macOS's question ("Allow … to temporarily control …?") is on screen.
+    static var questionUp: Bool {
+        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: asker).first?.processIdentifier else { return false }
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.contains { $0[kCGWindowOwnerPID as String] as? pid_t == pid }
     }
 
     /// Asks macOS, which also lists NinjaClipy in System Settings, ready to be allowed.
@@ -164,7 +187,7 @@ enum TypingSpot {
         let e = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(e, 0.2)
         if let r = focused(e) { return r }
-        // Electron apps (Claude, Codex) answer only once asked to. Off again right after: it costs them work.
+        // Electron apps (Claude, ChatGPT) answer only once asked to. Off again right after: it costs them work.
         let key = "AXManualAccessibility" as CFString
         var was: AnyObject?
         guard AXUIElementCopyAttributeValue(e, key, &was) == .success, (was as? Bool) != true,
@@ -243,7 +266,7 @@ extension AXUIElement {
 /// Reads the names of the pictures attached to the message being written, at the moment you paste. Nothing is kept.
 enum Prompt {
     /// Apps known to name them, so finding none means there are none.
-    static let readable: Set<String> = ["com.anthropic.claudefordesktop", "com.openai.codex", "com.google.antigravity"]
+    static let readable = Set(AgentApp.all.map(\.id))
 
     /// nil when the app doesn't say.
     static func attached(pid: pid_t, bid: String) -> [String]? {
@@ -253,7 +276,7 @@ enum Prompt {
         // Electron apps answer only once asked to. Off again right after: it costs them work.
         let key = "AXManualAccessibility"
         let was = app.get(key) as? Bool == true
-        if !was { AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanTrue) }  // Codex reports an error, and does it
+        if !was { AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanTrue) }  // ChatGPT reports an error, and does it
         defer { if !was { AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanFalse) } }
         // The answer builds up over a moment, about 50 ms: good once it comes out the same twice. "None" waits a little longer.
         var last: [String]?

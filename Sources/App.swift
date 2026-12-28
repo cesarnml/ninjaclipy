@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var lastOtherApp: NSRunningApplication?   // where a paste goes
     var frontApp: String?                     // where a copy comes from: NinjaClipy counts, a launcher doesn't
     var pasting = false
+    var presses = 0                  // a later press takes over from one that's still waiting for macOS's question
     var clipHasFiles = false         // Finder's own ⌥⌘V (Move Item Here) is meant when files were copied last
     /// A second press within a few seconds means it. `app`: nil for any. `twin`: it was the newest shot that was asked about.
     var repeatAsked: (app: String?, at: Date, twin: Bool)?
@@ -123,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         if let front = NSWorkspace.shared.frontmostApplication { track(front) }
         canPaste = PastePermission.ready
+        if !canPaste { Prefs.choseApps = false; Prefs.asks = [] }
         settlePermission()
         refreshHotKeys()
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in Stage.settle() }
@@ -150,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let now = PastePermission.ready
         guard now != canPaste else { return }
         canPaste = now
+        if !now { Prefs.choseApps = false; Prefs.asks = [] }
         settlePermission()
     }
 
@@ -447,7 +450,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         shelf.finishDrawings()
         heldPolls = 3  // no preview while the keys of this press are still down
         shelf.expire()
-        guard let app = NSWorkspace.shared.frontmostApplication, let bid = app.bundleIdentifier else { return }
+        guard let app = NSWorkspace.shared.frontmostApplication, let bid = app.bundleIdentifier, bid != PastePermission.asker else { return }
+        presses += 1
         if bid == Bundle.main.bundleIdentifier {  // pressed on the shelf itself
             guard !shelf.batch.isEmpty else {
                 if !shelf.shots.isEmpty { popup.show(PopupContent(title: "Nothing picked", detail: "Click the shots you want to paste first."), at: .pointer, seconds: 3) }
@@ -462,7 +466,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             showNoShots(at: .typing(app))
             return
         }
-        guard PastePermission.covers(bid) else { showToDrag(app); return }
+        guard PastePermission.covers(bid) else { askFirst(app, bid, asked: asked); return }
         pasting = true
         let lean = !Prefs.fullSize ? shelf.next.shots.map(shelf.url) : []
         Task { @MainActor in
@@ -498,6 +502,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return
             }
             paste(which.map { shots[$0] }, into: app, bid, there: there, twin: twin)
+        }
+    }
+
+    /// Not allowed in this app right now. If it's on Ask First, macOS asks you, and the paste goes on once you allow it.
+    /// Otherwise, or after Not Now, there's the bundle to drag.
+    func askFirst(_ app: NSRunningApplication, _ bid: String, asked: Bool) {
+        // Nothing says which apps are on Ask First until macOS has asked once. Until then don't keep anyone waiting for a question that may not come.
+        let known = Prefs.asks.contains(bid)
+        if !known { showToDrag(app) }
+        let up = PastePermission.questionUp  // from an earlier press: it's asked already
+        if up, !known { return }
+        let press = presses
+        let front = { NSWorkspace.shared.frontmostApplication }
+        pasting = true
+        Task { @MainActor in
+            var asking = true
+            defer { if asking { pasting = false } }
+            let pid = app.processIdentifier
+            if !up { await Task.detached { PastePermission.knock(pid: pid) }.value }
+            func wait(_ seconds: Double, until done: () -> Bool) async {
+                let start = Date()
+                while !done(), Date().timeIntervalSince(start) < seconds { try? await Task.sleep(nanoseconds: 100_000_000) }
+            }
+            await wait(1.5) { PastePermission.questionUp || PastePermission.covers(bid) }
+            guard PastePermission.questionUp || PastePermission.covers(bid) else {
+                if known { Prefs.asks.remove(bid); if front()?.processIdentifier == pid { showToDrag(app) } }
+                return
+            }
+            Prefs.asks.insert(bid)
+            Prefs.choseApps = true
+            checkPermission()
+            popup.hideNow()  // one question at a time
+            asking = false
+            pasting = false  // it can stay up for long, and pasting elsewhere goes on
+            await wait(300) { !PastePermission.questionUp || presses != press }
+            // Allowing it shows a moment after the click.
+            await wait(1) { PastePermission.covers(bid) }
+            guard presses == press, !pasting else { return }
+            // Gone somewhere else meanwhile: it isn't wanted there.
+            if let f = front(), f.processIdentifier != pid, f.activationPolicy == .regular { return }
+            guard PastePermission.covers(bid) else { showToDrag(app); return }
+            app.activate(options: [.activateIgnoringOtherApps])
+            await wait(1) { front()?.processIdentifier == pid }
+            guard front()?.processIdentifier == pid else { return }
+            guard presses == press, !pasting else { return }
+            pasteBatch(asked: asked)
         }
     }
 
@@ -625,7 +675,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let (next, again) = shelf.next
         let into = lastOtherApp?.localizedName.map { " into \($0)" } ?? ""
-        let pastes = canPaste && lastOtherApp?.bundleIdentifier.map(PastePermission.covers) != false
+        let pastes = canPaste && lastOtherApp?.bundleIdentifier.map(PastePermission.reaches) != false
         if next.isEmpty { plain(shelf.shots.isEmpty ? "No shots yet" : "Nothing picked") } else {
             let shots = next.count == 1 ? "1 Shot" : "\(next.count) Shots"
             let paste = add(menu, pastes ? "Paste \(shots)\(again ? " Again" : "")\(into)" : "Show \(shots) to Drag", #selector(pasteFromMenu))

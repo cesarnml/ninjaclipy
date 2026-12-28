@@ -7,7 +7,8 @@ import SwiftUI
 /// Where you are in System Settings. Its dialogs, the password box too, are windows of their own, so their sizes alone say which one is up.
 enum SetupPage: String, CaseIterable {
     case plus, thisOne, locks, allow         // macOS 27.3 and later
-    case wrongDoor, takeOff, again, remove   // Choose Apps, and the way back: Done with no app picked has macOS take it off the list
+    case apps                                // Choose Apps: pick them and set each to Always
+    case takeOff, again, remove              // Done with no app picked has macOS take it off the list
     case flip                                // before that, a plain switch
 
     /// Pure. `sheets`: the sizes of the dialogs showing. `partly`: allowed, but not everywhere. `refused`: on the list with nothing allowed.
@@ -15,9 +16,13 @@ enum SetupPage: String, CaseIterable {
     static func now(sheets: [CGSize], was: SetupPage, partly: Bool, refused: Bool) -> SetupPage {
         guard was != .flip else { return .flip }
         let dialog = sheets.first { $0.width >= 340 }
-        if sheets.contains(where: { $0.width < 340 }) { return (dialog?.width ?? 0) < 500 ? .takeOff : .allow }
-        if let d = dialog { return d.width < 500 ? .wrongDoor : d.height > 600 ? .locks : .thisOne }
-        let back = [.wrongDoor, .takeOff, .again, .remove].contains(was)
+        if sheets.contains(where: { $0.width < 340 }) {
+            // Every app added and every Always takes a password too, over the list of apps.
+            guard let d = dialog else { return .takeOff }
+            return d.width < 500 ? .apps : .allow
+        }
+        if let d = dialog { return d.width < 500 ? .apps : d.height > 600 ? .locks : .thisOne }
+        let back = [.apps, .takeOff, .again, .remove].contains(was)
         return partly || (back && refused) ? .remove : back ? .again : .plus
     }
 
@@ -30,7 +35,7 @@ enum SetupPage: String, CaseIterable {
         case .thisOne: return Text("Click Override System Protections")
         case .locks: return Text("Click OK five times, then Allow")
         case .allow, .takeOff: return Text("Use Touch ID or your password")
-        case .wrongDoor: return Text("Click Done to try again")
+        case .apps: return Text("Add each app, then set it to Always")
         case .remove: return Text("Pick NinjaClipy, then click \(Image(systemName: "minus.square"))")
         case .flip: return Text("Switch on NinjaClipy")
         }
@@ -38,11 +43,11 @@ enum SetupPage: String, CaseIterable {
     var note: Text {
         switch self {
         case .plus, .again: return Text("The + is under the list. Scroll down if it's hiding.")
-        case .thisOne: return Text("Don't click the blue button.")
+        case .thisOne: return Text("Choose Apps limits NinjaClipy to the apps you add.")
         case .locks: return Text("The locks turn red, and that's normal.")
         case .allow: return Text("Last step. This lets NinjaClipy paste for you.")
         case .takeOff: return Text("macOS needs it to take NinjaClipy off the list.")
-        case .wrongDoor: return Text("You clicked Choose Apps by mistake. It's OK, we'll remove NinjaClipy and add it again.")
+        case .apps: return Text("NinjaClipy will only paste in these. macOS asks for Touch ID or your password twice per app.")
         case .remove: return Text("NinjaClipy is still on the list without permission. Click \(Image(systemName: "minus.square")) to remove it.")
         case .flip: return Text("Then use Touch ID or your password.")
         }
@@ -94,7 +99,6 @@ struct SetupPicture: View {
                         .overlay(alignment: .top) { verdict("checkmark.circle.fill", Color(red: 0.16, green: 0.62, blue: 0.3)) }
                     Spacer(minLength: 0)
                     button("Choose Apps", .white.opacity(0.45), Color(red: 0.2, green: 0.36, blue: 0.62).opacity(0.6))
-                        .overlay(alignment: .top) { verdict("xmark.circle.fill", ninjaRed) }
                 }
             }
         case .locks: LocksPicture(moves: moves)
@@ -105,13 +109,7 @@ struct SetupPicture: View {
                 Spacer(minLength: 0)
                 Text("Use Password…").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 21).background(Capsule().fill(dim))
             }
-        case .wrongDoor:
-            dialog(236, 150) {
-                HStack { bar(80, 9); Spacer() }
-                RoundedRectangle(cornerRadius: 6).fill(dimmer).overlay(Text("No Items").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))).frame(height: 52)
-                Spacer(minLength: 0)
-                HStack { Spacer(); button("Done", .white, Color(red: 0.2, green: 0.47, blue: 0.96)).background(target(8)) }
-            }
+        case .apps: AppsPicture(moves: moves)
         case .remove:
             VStack(alignment: .leading, spacing: 0) {
                 row(110); mine(selected: true, detail: forSome ? nil : "No apps"); row(90)
@@ -136,7 +134,7 @@ struct SetupPicture: View {
     private func glyph(_ s: String) -> some View { Image(systemName: s).font(.system(size: 11, weight: .bold)).foregroundStyle(.white).frame(width: 12) }
     private func face(_ s: CGFloat) -> some View { Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: s, height: s) }
     private func target(_ r: CGFloat) -> some View { RoundedRectangle(cornerRadius: r).strokeBorder(Look.coral, lineWidth: 2.5).padding(-4) }
-    /// Good or bad, over a button without covering it.
+    /// Over a button without covering it.
     private func verdict(_ symbol: String, _ fill: Color) -> some View {
         Image(systemName: symbol).resizable().symbolRenderingMode(.palette).foregroundStyle(.white, fill).frame(width: 28, height: 28).offset(y: -45)
     }
@@ -246,11 +244,158 @@ struct LocksPicture: View {
     }
 }
 
+/// Choose Apps: how the list should end up, then how to get there, app by app. Without motion it's the finished list.
+struct AppsPicture: View {
+    let moves: Bool
+    var frozen: Double?   // dev check: one moment of it
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var start = Date()
+    @State private var icons: [String: NSImage] = Dictionary(uniqueKeysWithValues: AgentApp.here.compactMap { a in a.icon.map { (a.id, $0) } })
+    private let apps = AgentApp.here   // in the order they're added
+    private let dim = Color(white: 0.27), dimmer = Color(white: 0.21), blue = Color(red: 0.2, green: 0.47, blue: 0.96)
+
+    /// Seconds: the finished list first, then each app's turn, then Done.
+    static let finished = 2.8, each = 5.2, last = 1.8
+    /// In an app's turn: click +, type, click Add, Touch ID, open its menu, Always, Touch ID.
+    static let plus = 0.6, typed = 1.7, add = 2.2, touched = 3.0, always = 3.8, sure = 4.7
+    static func length(_ n: Int) -> Double { finished + each * Double(n) + last }
+
+    var body: some View {
+        if let frozen { picture(frozen) } else if moves, !still {
+            TimelineView(.animation(minimumInterval: 1 / 30)) { c in
+                let all = Self.length(apps.count), t = max(0, c.date.timeIntervalSince(start)).truncatingRemainder(dividingBy: all)
+                picture(t).opacity(min(1, t / 0.25, (all - t) / 0.25))
+            }
+        } else { picture(nil) }
+    }
+
+    /// macOS keeps the list in alphabetical order.
+    private func listed(_ added: Int) -> [AgentApp] { apps.prefix(added).sorted { $0.name < $1.name } }
+    private static func row(_ i: Int) -> CGFloat { 45 + 27 * CGFloat(i) }
+
+    private func picture(_ t: Double?) -> some View {
+        let since = (t ?? 0) - Self.finished
+        let turn = t == nil || since < 0 ? nil : Int(since / Self.each)
+        let now = turn.flatMap { $0 < apps.count ? $0 : nil }                 // whose turn it is
+        let s = since - Double(turn ?? 0) * Self.each                         // how far into it
+        let added = now.map { s >= Self.add ? $0 + 1 : $0 } ?? apps.count
+        let set = now.map { s >= Self.always ? $0 + 1 : $0 } ?? apps.count    // on Always
+        let list = listed(added)
+        let mine = now.flatMap { n in list.firstIndex { $0.id == apps[n].id } }
+        let bottom = Self.row(3) - 2
+        let touch: (n: Int, from: Double)? = now.flatMap { n in
+            s >= Self.add && s < Self.touched ? (2 * n + 1, Self.add) : s >= Self.always + 0.1 && s < Self.sure ? (2 * n + 2, Self.always + 0.1) : nil
+        }
+        return ZStack {
+            RoundedRectangle(cornerRadius: 12).fill(Color(white: 0.19)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.1)))
+                .frame(width: 264, height: 184).position(x: 144, y: 98)
+            Text("NinjaClipy.app").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).position(x: 62, y: 19)
+            RoundedRectangle(cornerRadius: 7).fill(dimmer).frame(width: 244, height: 104).position(x: 144, y: 82)
+            if list.isEmpty { Text("No Items").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).position(x: 144, y: 72) }
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, a in
+                HStack(spacing: 7) {
+                    icon(a, 17)
+                    Text(a.name + ".app").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white)
+                    Spacer(minLength: 0)
+                    let on = apps.firstIndex { $0.id == a.id }! < set
+                    Text(on ? "Always" : "Ask First").font(.system(size: 10, weight: on ? .bold : .regular)).foregroundStyle(on ? keyGreen : .white.opacity(0.75))
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 7, weight: .bold)).foregroundStyle(.white.opacity(0.8)).frame(width: 13, height: 13).background(Circle().fill(dim))
+                }
+                .padding(.horizontal, 9).frame(width: 244, height: 27).position(x: 144, y: Self.row(i))
+            }
+            HStack(spacing: 9) { Image(systemName: "plus"); Image(systemName: "minus").opacity(0.4) }
+                .font(.system(size: 9, weight: .bold)).foregroundStyle(.white).position(x: 42, y: bottom)
+            // On, as macOS has it.
+            HStack {
+                Text("Live Activity").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.55))
+                Spacer()
+                Capsule().fill(blue.opacity(0.6)).frame(width: 20, height: 11).overlay(alignment: .trailing) { Circle().fill(.white.opacity(0.8)).padding(1.5) }
+            }
+            .padding(.horizontal, 9).frame(width: 244, height: 20).background(RoundedRectangle(cornerRadius: 6).fill(dimmer)).position(x: 144, y: 148)
+            Text("Done").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.white).frame(width: 44, height: 19).background(RoundedRectangle(cornerRadius: 6).fill(blue)).position(x: 244, y: 173)
+            if t == nil { RoundedRectangle(cornerRadius: 9).strokeBorder(Look.coral, lineWidth: 2.5).frame(width: 52, height: 27).position(x: 244, y: 173) }
+            if let n = now, s >= Self.plus, s < Self.add { picker(apps[n], s) }
+            if let touch { password(touch.n) }
+            if t != nil {
+                let stops = clicks(mine.map(Self.row) ?? Self.row(0), done: turn != nil && now == nil)
+                if turn != nil, touch == nil || s < (touch?.from ?? 0) + 0.25 {
+                    ForEach(stops.indices, id: \.self) { i in
+                        let age = (s - stops[i].at) / 0.4
+                        if age >= 0, age < 1 { Circle().strokeBorder(Look.coral.opacity(1 - age), lineWidth: 2.5).frame(width: 10 + 24 * age, height: 10 + 24 * age).position(stops[i].spot) }
+                    }
+                    let p = Self.pointer(s, stops)
+                    Image(systemName: "cursorarrow").font(.system(size: 17, weight: .bold)).foregroundStyle(.white).shadow(color: .black, radius: 1.5).position(x: p.x + 5, y: p.y + 8)
+                }
+            }
+        }
+        .frame(width: SetupPicture.size.width, height: SetupPicture.size.height)
+    }
+
+    private func clicks(_ y: CGFloat, done: Bool) -> [(at: Double, spot: CGPoint)] {
+        done ? [(0.8, CGPoint(x: 244, y: 173))]
+             : [(Self.plus, CGPoint(x: 34, y: Self.row(3) - 2)), (Self.add, CGPoint(x: 240, y: 158)), (Self.always, CGPoint(x: 253, y: y))]
+    }
+
+    /// Resting on the last click, then over to the next one in good time.
+    static func pointer(_ t: Double, _ clicks: [(at: Double, spot: CGPoint)]) -> CGPoint {
+        var from = (at: (clicks.first?.at ?? 0) - 0.6, spot: CGPoint(x: 150, y: 120))
+        for c in clicks {
+            if t < c.at {
+                let begins = max(from.at + 0.1, c.at - 0.6), x = min(1, max(0, (t - begins) / max(0.01, c.at - 0.1 - begins))), e = x * x * (3 - 2 * x)
+                return CGPoint(x: from.spot.x + (c.spot.x - from.spot.x) * e, y: from.spot.y + (c.spot.y - from.spot.y) * e)
+            }
+            from = c
+        }
+        return from.spot
+    }
+
+    /// Finding the app: its name typed into the search box, then Add.
+    private func picker(_ a: AgentApp, _ s: Double) -> some View {
+        let part = min(1, max(0, (s - Self.plus - 0.25) / (Self.typed - Self.plus - 0.25)))
+        let text = String(a.name.lowercased().prefix(Int((Double(a.name.count) * part).rounded())))
+        return VStack(spacing: 8) {
+            HStack {
+                Text("Applications").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+                Spacer()
+                HStack(spacing: 4) { Image(systemName: "magnifyingglass").font(.system(size: 8, weight: .bold)); Text(text); Spacer(minLength: 0) }
+                    .font(.system(size: 10, weight: .medium)).foregroundStyle(.white).padding(.horizontal, 6).frame(width: 104, height: 19)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(dim)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(blue, lineWidth: 1.5))
+            }
+            if part >= 1 {
+                HStack(spacing: 7) { icon(a, 17); Text(a.name + ".app").font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white); Spacer() }
+                    .padding(.horizontal, 7).frame(height: 26).background(RoundedRectangle(cornerRadius: 6).fill(blue))
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Spacer()
+                Text("Add").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.white.opacity(part >= 1 ? 1 : 0.4)).frame(width: 40, height: 19).background(RoundedRectangle(cornerRadius: 6).fill(part >= 1 ? blue : dim))
+            }
+        }
+        .padding(10).frame(width: 252, height: 142).background(RoundedRectangle(cornerRadius: 12).fill(Color(white: 0.16))).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.2)))
+        .shadow(color: .black.opacity(0.5), radius: 8).position(x: 144, y: 98)
+    }
+
+    private func password(_ n: Int) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: "touchid").font(.system(size: 34)).foregroundStyle(Color(red: 1, green: 0.32, blue: 0.29))
+            Text("Touch ID").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+            Text("\(n) of \(2 * apps.count)").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.65))
+        }
+        .frame(width: 108, height: 104).background(RoundedRectangle(cornerRadius: 14).fill(Color(white: 0.25))).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.2)))
+        .shadow(color: .black.opacity(0.5), radius: 8).position(x: 144, y: 98)
+    }
+
+    @ViewBuilder private func icon(_ a: AgentApp, _ size: CGFloat) -> some View {
+        if let i = icons[a.id] { Image(nsImage: i).resizable().frame(width: size, height: size) } else { RoundedRectangle(cornerRadius: 4).fill(Color(white: 0.4)).frame(width: size, height: size) }
+    }
+}
+
 // MARK: - The card beside System Settings
 
 final class GuideModel: ObservableObject {
     @Published var page = SetupPage.plus
     var forSome = false   // allowed in some apps already
+    @Published var always: Set<String> = []   // the apps set to Always so far
 }
 
 struct GuideCard: View {
@@ -265,7 +410,7 @@ struct GuideCard: View {
                 (model.page == .remove && model.forSome ? Text("NinjaClipy is only allowed in some apps. Click \(Image(systemName: "minus.square")) to remove it.") : model.page.note).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2).frame(height: 34, alignment: .topLeading)
             }
             SetupPicture(page: model.page, forSome: model.forSome, moves: true)
-            Text(model.page.promise).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            if model.page == .apps { progress } else { Text(model.page.promise).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8) }
         }
         .padding(18).padding(.top, 6)
         .frame(width: 324, height: 340, alignment: .top)
@@ -282,6 +427,21 @@ struct GuideCard: View {
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
         .animation(.easeOut(duration: 0.12), value: model.page)
+    }
+
+    /// Ticks off each app once macOS says it's on Always.
+    private var progress: some View {
+        HStack(spacing: 14) {
+            ForEach(AgentApp.here) { a in
+                let on = model.always.contains(a.id)
+                HStack(spacing: 5) {
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? keyGreen : .secondary)
+                    Text(a.name)
+                }
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(a.name), \(on ? "set to Always" : "not set to Always yet")")
+            }
+        }
+        .font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
     }
 }
 
@@ -479,7 +639,8 @@ final class Welcome: NSObject, NSWindowDelegate {
     }
 
     private func advance() {
-        if model.page == .choose, PastePermission.ready { model.page = .done }
+        // Not after the first of several apps: the guide says when it's finished.
+        if model.page == .choose, PastePermission.ready, app?.guide.running != true { model.page = .done }
         if model.page == .done, !PastePermission.ready { model.page = .choose }
         model.tick += 1
     }

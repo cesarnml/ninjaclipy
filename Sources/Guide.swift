@@ -15,6 +15,8 @@ final class Guide {
     private var refused: Bool?   // on the list with nothing allowed; nil until macOS has answered
     private var asked: Date?     // when that was last asked
     private var asking = false
+    private var password = false // its password box is up
+    private var picked = false   // macOS took a password over the list of apps, so there's something on it
     let model = GuideModel()
     var onDone: (() -> Void)?
 
@@ -28,6 +30,7 @@ final class Guide {
         missing = 0
         started = Date()
         forAll = PastePermission.ready
+        picked = false; password = false; model.always = []
         model.forSome = forAll
         leaving = nil; refused = nil; asked = nil
         model.page = !Self.hasPlusList ? .flip : forAll ? .remove : .plus
@@ -39,26 +42,33 @@ final class Guide {
     }
 
     func stop() {
+        if running, chose { Prefs.choseApps = true }
         timer?.invalidate(); timer = nil
         card?.orderOut(nil)
         card = nil
     }
 
     private func tick() {
-        if forAll ? PastePermission.forEverything : PastePermission.ready {
-            stop()
-            onDone?()
-            return
-        }
+        // With Choose Apps there may be more to add: that's over when its dialog closes.
+        if forAll || model.page == .apps ? PastePermission.forEverything : PastePermission.ready { finish(); return }
         if Date().timeIntervalSince(started) > 600 { stop(); return }
         guard Guide.settingsInFront, let f = Guide.settingsFrame() else {
             card?.orderOut(nil)
             missing += 1
+            if missing > 4, NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").isEmpty, chose { finish(); return }  // System Settings was closed after picking
             if missing > 240 { stop() }  // a minute without System Settings: they moved on
             return
         }
         missing = 0
-        turn(to: SetupPage.now(sheets: Guide.sheets(over: f), was: model.page, partly: PastePermission.any, refused: refused ?? false))
+        let sheets = Guide.sheets(over: f)
+        if model.page == .apps {
+            let locked = sheets.contains { $0.width < 340 }
+            if locked { password = true } else if password, !sheets.isEmpty { picked = true; password = false }
+            let on = Set(AgentApp.here.map(\.id).filter(PastePermission.covers))
+            if on != model.always { model.always = on }
+        }
+        turn(to: SetupPage.now(sheets: sheets, was: model.page, partly: PastePermission.any, refused: refused ?? false))
+        guard running else { return }
         // Taken off some other way: don't keep asking for it.
         if model.page == .remove, !forAll, leaving == nil, Date().timeIntervalSince(asked ?? .distantPast) > 3 { askIfRefused() }
         let size = GuideCard.size
@@ -74,15 +84,24 @@ final class Guide {
         }
     }
 
+    /// They went through Choose Apps and left something on the list, on Ask First too.
+    private var chose: Bool { model.page == .apps && PastePermission.any && (picked || AgentApp.all.contains { PastePermission.covers($0.id) } || PastePermission.ready) }
+
+    private func finish() {
+        stop()
+        onDone?()
+    }
+
     /// After Done or a password, macOS takes a moment to open the next box or change its answer. Wait for it, or the card flickers.
     private func turn(to page: SetupPage) {
         guard page != model.page else { leaving = nil; return }
-        if model.page == .wrongDoor || model.page.asksPassword, !page.asksPassword {
+        if model.page == .apps || model.page.asksPassword, !page.asksPassword {
             guard let l = leaving else { leaving = Date(); refused = nil; return }
             let waited = Date().timeIntervalSince(l)
             if refused == nil, waited > 0.5 { askIfRefused() }
             if waited < 1 || (refused == nil && waited < 3) { return }
         }
+        if [.plus, .again, .remove].contains(page), chose { finish(); return }
         leaving = nil
         model.page = page
     }

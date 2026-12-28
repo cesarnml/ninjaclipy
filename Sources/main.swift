@@ -199,13 +199,15 @@ func selfTest() -> Int32 {
         SetupPage.now(sheets: sheets.map { CGSize(width: $0.0, height: $0.1) }, was: was, partly: partly, refused: refused)
     }
     let locks: (CGFloat, CGFloat) = (540, 915), password: (CGFloat, CGFloat) = (260, 321)
-    check(turn([(540, 338)]) == .thisOne && turn([locks]) == .locks && turn([(459, 341)]) == .wrongDoor, "tells System Settings' dialogs apart")
-    check(turn([locks, password], .locks) == .allow && turn([password, locks], .locks) == .allow && turn([password], .wrongDoor) == .takeOff && turn([(459, 341), password], .wrongDoor) == .takeOff, "knows what the password is for")
+    check(turn([(540, 338)]) == .thisOne && turn([locks]) == .locks && turn([(459, 341)]) == .apps, "tells System Settings' dialogs apart")
+    check(turn([locks, password], .locks) == .allow && turn([password, locks], .locks) == .allow && turn([password], .apps) == .takeOff && turn([(459, 341), password], .apps) == .apps && turn([(459, 420), password], .apps) == .apps, "knows what the password is for")
     check(turn([], .thisOne) == .plus && turn([], .takeOff) == .again && turn([], .again) == .again, "off the list: add it again")
     check(turn([], .takeOff, partly: true) == .remove && turn([], partly: true) == .remove && turn([(540, 338)], .remove) == .thisOne, "still on the list: take it off first")
     check(turn([], .takeOff, refused: true) == .remove && turn([password], .remove, refused: true) == .takeOff && turn([], .remove) == .again, "password canceled: take it off, then add it again")
     check(turn([], refused: true) == .plus && turn([], .thisOne, refused: true) == .plus, "first time round: just add it")
     check(turn([(540, 338)], .flip) == .flip && turn([password], .flip) == .flip, "older macOS has one page")
+    check(turn([], .apps) == .again && turn([], .apps, refused: true) == .remove, "Choose Apps with nothing picked: start over")
+    check(AppsPicture.pointer(2.2, [(0.6, CGPoint(x: 1, y: 1)), (2.2, CGPoint(x: 9, y: 9))]) == CGPoint(x: 9, y: 9), "the pointer is on the button when it clicks")
     let small = NSSize(width: 100, height: 80)
     check(Stage.fitted(NSRect(x: 900, y: -50, width: 300, height: 20), atLeast: small, in: scr) == NSRect(x: 700, y: 0, width: 300, height: 80), "a remembered window stays on screen and never too small")
 
@@ -367,6 +369,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
         draw(NSHostingView(rootView: GuideCard(model: g, close: {})), GuideCard.size, "guide-\(p.rawValue).png")
         draw(NSHostingView(rootView: SetupPicture(page: p)), SetupPicture.size, "setup-\(p.rawValue).png")
     }
+    for t in [1, 4.3, 5.3, 6, 6.8, 15.7, 19.3] { draw(NSHostingView(rootView: AppsPicture(moves: false, frozen: t).background(Color(white: 0.15))), SetupPicture.size, "apps-\(t).png") }
     let sm = ShelfModel()
     let some = Shelf(dir: shelfDir())
     for t in Tab.allCases {

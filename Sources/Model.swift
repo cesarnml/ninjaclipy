@@ -54,6 +54,16 @@ enum Prefs {
         get { Set(d.stringArray(forKey: "letIn") ?? []) }
         set { d.set(newValue.sorted(), forKey: "letIn") }
     }
+    /// Apps macOS has asked about, so they're on Ask First: allowed for a day at a time.
+    static var asks: Set<String> {
+        get { Set(d.stringArray(forKey: "asks") ?? []) }
+        set { d.set(newValue.sorted(), forKey: "asks") }
+    }
+    /// It pastes in chosen apps only. Those on Ask First look refused until macOS has asked again.
+    static var choseApps: Bool {
+        get { d.bool(forKey: "choseApps") }
+        set { d.set(newValue, forKey: "choseApps") }
+    }
     /// It could paste at some point, so losing that is news.
     static var wasAllowed: Bool {
         get { d.bool(forKey: "wasAllowed") }
@@ -117,6 +127,19 @@ enum PopupSize: String {
 
 /// Agents that attach only the first file of a paste, so they get one paste per shot.
 let oneAtATime: Set<String> = ["com.google.antigravity"]
+
+/// The apps NinjaClipy is made for, by the names they go by on the Mac.
+struct AgentApp: Identifiable {
+    let name, id: String
+    static let all = [AgentApp(name: "Claude", id: "com.anthropic.claudefordesktop"), AgentApp(name: "ChatGPT", id: "com.openai.codex"),
+                      AgentApp(name: "Antigravity", id: "com.google.antigravity")]
+    /// The ones on this Mac, or all of them if there are none.
+    static var here: [AgentApp] {
+        let have = all.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.id) != nil }
+        return have.isEmpty ? all : have
+    }
+    var icon: NSImage? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { NSWorkspace.shared.icon(forFile: $0.path) } }
+}
 
 func migratePrefs() {
     // 0.5 changed how Finder is handled, so an old "step aside in Finder" would only switch pasting off there.
