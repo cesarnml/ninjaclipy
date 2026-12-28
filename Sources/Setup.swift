@@ -396,6 +396,8 @@ final class GuideModel: ObservableObject {
     @Published var page = SetupPage.plus
     var forSome = false   // allowed in some apps already
     @Published var always: Set<String> = []   // the apps set to Always so far
+    /// Every app here is on Always, so all that's left is Done.
+    var allSet: Bool { page == .apps && AgentApp.here.allSatisfy { always.contains($0.id) } }
 }
 
 struct GuideCard: View {
@@ -406,10 +408,10 @@ struct GuideCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                model.page.title.font(.system(size: 19, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.75).frame(height: 24)
-                (model.page == .remove && model.forSome ? Text("NinjaClipy is only allowed in some apps. Click \(Image(systemName: "minus.square")) to remove it.") : model.page.note).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2).frame(height: 34, alignment: .topLeading)
+                (model.allSet ? Text("Click Done") : model.page.title).font(.system(size: 19, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.75).frame(height: 24)
+                (model.allSet ? Text("NinjaClipy can paste in every app you added.") : model.page == .remove && model.forSome ? Text("NinjaClipy is only allowed in some apps. Click \(Image(systemName: "minus.square")) to remove it.") : model.page.note).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2).frame(height: 34, alignment: .topLeading)
             }
-            SetupPicture(page: model.page, forSome: model.forSome, moves: true)
+            SetupPicture(page: model.page, forSome: model.forSome, moves: !model.allSet)  // still, it's the finished list with Done outlined
             if model.page == .apps { progress } else { Text(model.page.promise).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8) }
         }
         .padding(18).padding(.top, 6)

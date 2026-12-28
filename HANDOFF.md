@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-28, 1.4.0)
+# NinjaClipy handoff (2026-12-28, 1.4.1)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
@@ -12,7 +12,7 @@ The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "th
 ## What changed in 1.4.0
 - **Ask First works.** For an app on Ask First, macOS only puts its question to people when NinjaClipy makes a real request; the quiet check just says no. `askFirst` in `App.swift` makes one request per paste, waits while macOS's box is up, then pastes, or shows the bundle to drag after Not Now. Apps that aren't on the list stay silent, and so does a Mac with no permission at all (measured on 27.3).
 - `PastePermission.covers` can't tell Ask First from not on the list. `Prefs.asks` remembers the apps macOS has asked about; `Prefs.choseApps` keeps a day's end from reading as a lost permission.
-- **Choose Apps is a route now,** still second to Override System Protections. Its card plays how to add each app and set it to Always (`AppsPicture`), and ticks off each app that's on Always. The guide ends when that dialog closes, not after the first app. Live Activity is drawn switched on, as macOS has it: it tells people if we misbehave, so never suggest turning it off.
+- **Choose Apps is a route now,** still second to Override System Protections. Its card plays how to add each app and set it to Always (`AppsPicture`), and ticks off each app that's on Always. The guide ends when that dialog closes, not after the first app. Once every app is ticked it says Click Done (1.4.1). Live Activity is drawn switched on, macOS's default (Cesar checked): it tells people if we misbehave, so never suggest turning it off, and don't mention it. Cesar went through the whole route for real on 2026-12-28. Someone who gets lost in it still has Drag & Drop, so don't build more around its edge cases.
 - The password box over the Choose Apps list can mean adding, changing or removing, and its size doesn't say which, so the card stays put for all of them.
 
 ## Landing page (after 0.9.5)

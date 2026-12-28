@@ -208,6 +208,12 @@ func selfTest() -> Int32 {
     check(turn([(540, 338)], .flip) == .flip && turn([password], .flip) == .flip, "older macOS has one page")
     check(turn([], .apps) == .again && turn([], .apps, refused: true) == .remove, "Choose Apps with nothing picked: start over")
     check(AppsPicture.pointer(2.2, [(0.6, CGPoint(x: 1, y: 1)), (2.2, CGPoint(x: 9, y: 9))]) == CGPoint(x: 9, y: 9), "the pointer is on the button when it clicks")
+    let g3 = GuideModel()
+    g3.page = .apps
+    g3.always = Set(AgentApp.here.dropLast().map(\.id))
+    let early = g3.allSet
+    g3.always = Set(AgentApp.here.map(\.id))
+    check(!early && g3.allSet, "Click Done only once every app is on Always")
     let small = NSSize(width: 100, height: 80)
     check(Stage.fitted(NSRect(x: 900, y: -50, width: 300, height: 20), atLeast: small, in: scr) == NSRect(x: 700, y: 0, width: 300, height: 80), "a remembered window stays on screen and never too small")
 
@@ -369,6 +375,10 @@ if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandL
         draw(NSHostingView(rootView: GuideCard(model: g, close: {})), GuideCard.size, "guide-\(p.rawValue).png")
         draw(NSHostingView(rootView: SetupPicture(page: p)), SetupPicture.size, "setup-\(p.rawValue).png")
     }
+    let ended = GuideModel()
+    ended.page = .apps
+    ended.always = Set(AgentApp.all.map(\.id))
+    draw(NSHostingView(rootView: GuideCard(model: ended, close: {})), GuideCard.size, "guide-apps-done.png")
     for t in [1, 4.3, 5.3, 6, 6.8, 15.7, 19.3] { draw(NSHostingView(rootView: AppsPicture(moves: false, frozen: t).background(Color(white: 0.15))), SetupPicture.size, "apps-\(t).png") }
     let sm = ShelfModel()
     let some = Shelf(dir: shelfDir())
