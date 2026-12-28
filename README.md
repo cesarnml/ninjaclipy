@@ -9,7 +9,7 @@
 
 You're showing your agent a bug that takes four screenshots to explain. Copy one, paste it, go back, copy the next, paste it. Again, and again...
 
-NinjaClipy lets you copy all four first. Then press **Option + Command + V** and they all land in your message. Made for the Claude, Codex and Antigravity apps.
+NinjaClipy lets you copy all four first. Then press **Option + Command + V** and they all land in your message. Made for the Claude, ChatGPT and Antigravity apps.
 
 ## NinjaClipy saves you tokens
 
@@ -56,7 +56,7 @@ The ones you copy. On a Mac with standard settings that's **Control + Shift + Co
 <details>
 <summary><b>Will it paste the same screenshot twice?</b></summary>
 
-Not in the Claude, ChatGPT and Antigravity apps, Claude Code and Codex included. It checks which screenshots are already in your message and adds only what's missing.
+Not in the Claude, ChatGPT and Antigravity apps, Claude Code included. It checks which screenshots are already in your message and adds only what's missing.
 
 </details>
 
