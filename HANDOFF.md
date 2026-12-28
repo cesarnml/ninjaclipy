@@ -1,4 +1,4 @@
-# NinjaClipy handoff (2026-12-26, 1.2.2)
+# NinjaClipy handoff (2026-12-28, 1.4.0)
 
 Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`.
 
@@ -6,6 +6,14 @@ Pick up from here in a fresh session. Read this, then `README.md` and `Sources/`
 
 ## Names
 The parts of the app are NinjaClipy Popup, NinjaClipy Zoom (`BigView.swift`, "the large view" in older notes), NinjaClipy Shelf and NinjaClipy Settings. Use the full name in headings and the first time one comes up; after that "the popup" or "the shelf" is fine. Never "Zoom" on its own to users: that's a video call.
+
+**App names:** Claude, ChatGPT and Antigravity, as they're called on the Mac. ChatGPT is never called Codex any more (Cesar, 2026-12-28). Other agent apps probably work with full access, but aren't tested, so we don't promise them.
+
+## What changed in 1.4.0
+- **Ask First works.** For an app on Ask First, macOS only puts its question to people when NinjaClipy makes a real request; the quiet check just says no. `askFirst` in `App.swift` makes one request per paste, waits while macOS's box is up, then pastes, or shows the bundle to drag after Not Now. Apps that aren't on the list stay silent, and so does a Mac with no permission at all (measured on 27.3).
+- `PastePermission.covers` can't tell Ask First from not on the list. `Prefs.asks` remembers the apps macOS has asked about; `Prefs.choseApps` keeps a day's end from reading as a lost permission.
+- **Choose Apps is a route now,** still second to Override System Protections. Its card plays how to add each app and set it to Always (`AppsPicture`), and ticks off each app that's on Always. The guide ends when that dialog closes, not after the first app. Live Activity is drawn switched on, as macOS has it: it tells people if we misbehave, so never suggest turning it off.
+- The password box over the Choose Apps list can mean adding, changing or removing, and its size doesn't say which, so the card stays put for all of them.
 
 ## Landing page (after 0.9.5)
 - **Each section sells one reason to use the app.** No internal details: paste order and "since your last paste" stay in the docs. No setup section: the app teaches setup, and the docs have the steps.

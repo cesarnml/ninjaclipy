@@ -87,4 +87,4 @@ Quit NinjaClipy first, or both copies answer the shortcut. This one behaves as i
 
 ## Still to do
 - Going straight to the setup steps from Set Up Paste in Settings, instead of asking the question again: suggested, not decided.
-- The permission for chosen apps only: right in the end, not now.
+- The permission for chosen apps only: done in 1.4.0, see `HANDOFF.md`.
