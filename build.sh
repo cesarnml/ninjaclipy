@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: ./build.sh [install]   (install copies the app to ~/Applications)
+# Usage: ./build.sh [install]   (install copies the app to /Applications)
 # Fetches Sparkle (the update framework) once into build/, checked against a pinned hash.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -56,6 +56,7 @@ SIGN=(codesign --force --sign "${ID:--}"); [ -z "$ID" ] || SIGN+=(--options runt
 "${SIGN[@]}" "$APP"
 echo "built $APP (signed with ${ID:-ad-hoc})"
 if [ "${1:-}" = "install" ]; then
-  mkdir -p ~/Applications; rm -rf ~/Applications/NinjaClipy.app
-  cp -R "$APP" ~/Applications/ && echo "installed ~/Applications/NinjaClipy.app"
+  # Not ~/Applications: on macOS 27, menu bar managers such as Hidden Bar can't keep an icon visible from there.
+  rm -rf /Applications/NinjaClipy.app
+  cp -R "$APP" /Applications/ && echo "installed /Applications/NinjaClipy.app"
 fi

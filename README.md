@@ -89,7 +89,7 @@ Everything else is in [the docs](https://ninjaclipy.vercel.app/docs). If somethi
 <summary>Build, test and release</summary>
 
 ```bash
-./build.sh install     # builds, signs, copies to ~/Applications
+./build.sh install     # builds, signs, copies to /Applications
 ```
 
 Plain Swift, in `Sources/`. The first build downloads [Sparkle](https://sparkle-project.org) (updates) into `build/`. Builds are signed with your Developer ID, if you have one, so permissions survive rebuilds.
