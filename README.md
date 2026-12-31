@@ -28,7 +28,9 @@ Hold **Option + Command** to see what you're about to paste, then click it to op
 [Download NinjaClipy](https://github.com/cesarnml/ninjaclipy/releases/latest/download/NinjaClipy.dmg), open it, and drag the ninja to Applications. Or with Homebrew:
 
 ```bash
-brew install --cask cesarnml/ninjaclipy/ninjaclipy
+brew tap cesarnml/ninjaclipy
+brew trust cesarnml/ninjaclipy
+brew install --cask ninjaclipy
 ```
 
 You can drag your screenshots in right away. Setting up NinjaClipy to paste them for you takes about a minute, and [you can see every step first](https://ninjaclipy.vercel.app/docs#setup).

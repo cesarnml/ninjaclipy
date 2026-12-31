@@ -20,7 +20,7 @@ die() { echo "release: $*" >&2; exit 1; }
 again() { local n; for n in 1 2 3 4; do "$@" && return; echo "release: try $n didn't work" >&2; sleep 5; done; return 1; }
 info() { /usr/libexec/PlistBuddy -c "Print $1" Info.plist; }
 
-# Homebrew: brew install --cask cesarnml/ninjaclipy/ninjaclipy
+# Homebrew: brew tap cesarnml/ninjaclipy; brew trust cesarnml/ninjaclipy; brew install --cask ninjaclipy
 # Points the cask at the DMG that's on the release.
 cask() {
   local v tap=build/homebrew-ninjaclipy dl=build/cask-dmg
